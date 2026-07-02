@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, Link } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
-import { Loader2, MapPin, Plus, CheckCircle2, Trash2, Calendar, Clock, Copy, Brain, Bike, Mountain, Zap, ArrowRight } from 'lucide-react'
+import { useAuthStore } from '@/stores/authStore'
+import { Loader2, MapPin, Plus, CheckCircle2, Trash2, Calendar, Clock, Copy, Brain, Bike, Mountain, ArrowRight } from 'lucide-react'
 
 interface PlannedRide {
   id: string
@@ -45,41 +45,25 @@ const INTENSITY_LABEL: Record<string, string> = {
 }
 
 function AiSuggestionCard({ onCreatePlan }: { onCreatePlan: (s: AiSuggestion) => void }) {
-  const [geoState, setGeoState] = useState<'pending' | 'granted' | 'denied'>('pending')
-  const [userPos, setUserPos] = useState<[number, number] | null>(null)
-
-  useEffect(() => {
-    if (!navigator.geolocation) { setGeoState('denied'); return }
-    navigator.geolocation.getCurrentPosition(
-      p => { setUserPos([p.coords.latitude, p.coords.longitude]); setGeoState('granted') },
-      () => setGeoState('denied')
-    )
-  }, [])
+  const user = useAuthStore(s => s.user)
+  const hasLocation = !!(user?.homeLat && user?.homeLng)
 
   const { data, isLoading, refetch } = useQuery<AiSuggestion>({
-    queryKey: ['plan-suggest', userPos],
+    queryKey: ['plan-suggest', user?.homeLat, user?.homeLng],
     queryFn: () => {
-      const params = userPos ? `?lat=${userPos[0]}&lng=${userPos[1]}` : ''
+      const params = hasLocation ? `?lat=${user!.homeLat}&lng=${user!.homeLng}` : ''
       return api.get(`/plan/suggest${params}`).then(r => r.data)
     },
-    enabled: geoState === 'granted',
     staleTime: 1000 * 60 * 5,
   })
 
-  if (geoState === 'pending') return (
-    <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-xl p-5 mb-6 flex items-center gap-3">
-      <Loader2 size={16} className="animate-spin text-purple-500" />
-      <p className="text-sm text-purple-700 dark:text-purple-300">Récupération de ta position...</p>
-    </div>
-  )
-
-  if (geoState === 'denied') return (
+  if (!hasLocation) return (
     <div className="bg-gray-50 dark:bg-slate-800 border border-gray-200 dark:border-slate-700 rounded-xl p-5 mb-6 flex items-start gap-3">
       <Brain size={16} className="text-gray-400 dark:text-slate-500 mt-0.5 shrink-0" />
       <div>
-        <p className="text-sm font-medium text-gray-700 dark:text-slate-300">Suggestion IA indisponible</p>
+        <p className="text-sm font-medium text-gray-700 dark:text-slate-300">Suggestion IA sans localisation</p>
         <p className="text-xs text-gray-400 dark:text-slate-500 mt-0.5">
-          Autorise la géolocalisation dans ton navigateur pour recevoir une suggestion de sortie adaptée à ton terrain.
+          Configure ta <Link to="/profile" className="text-blue-500 hover:underline">zone de départ dans ton profil</Link> pour recevoir une suggestion adaptée à ton terrain local.
         </p>
       </div>
     </div>

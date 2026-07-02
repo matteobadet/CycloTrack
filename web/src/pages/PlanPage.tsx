@@ -8,6 +8,7 @@ import L from 'leaflet'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import 'leaflet/dist/leaflet.css'
 import { api } from '@/lib/axios'
+import { useAuthStore } from '@/stores/authStore'
 import { computeRoute, RouteData } from '@/lib/routing'
 import { parseGpx } from '@/lib/gpx'
 import { Loader2, MapPin, Brain, AlertCircle, Save, Calendar, Trash2, Edit2, Check, Upload } from 'lucide-react'
@@ -116,14 +117,10 @@ interface SuggestionState {
 export default function PlanPage() {
   const locationState = useLocation().state as { suggestion?: SuggestionState } | null
 
-  const [userPos, setUserPos] = useState<[number, number] | null>(null)
-  useEffect(() => {
-    if (!navigator.geolocation) return
-    navigator.geolocation.getCurrentPosition(
-      p => setUserPos([p.coords.latitude, p.coords.longitude]),
-      () => {} // refusé → carte reste sur la France
-    )
-  }, [])
+  const authUser = useAuthStore(s => s.user)
+  const userPos: [number, number] | null = (authUser?.homeLat && authUser?.homeLng)
+    ? [authUser.homeLat, authUser.homeLng]
+    : null
 
   const [url, setUrl] = useState('')
   const [title, setTitle] = useState('')

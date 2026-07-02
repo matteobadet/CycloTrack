@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
 import { useAuthStore } from '@/stores/authStore'
-import { User, Save, MapPin, Loader2 } from 'lucide-react'
+import { User, Save, Search, Loader2 } from 'lucide-react'
 
 const GOALS = [
   { value: 'endurance', label: '🚴 Endurance', desc: 'Développer ma base aérobie et ma résistance' },
@@ -25,6 +25,7 @@ export default function ProfilePage() {
     homeCity: user?.homeCity ?? '',
   })
   const [saved, setSaved] = useState(false)
+  const [citySearch, setCitySearch] = useState('')
   const [locLoading, setLocLoading] = useState(false)
   const [locError, setLocError] = useState<string | null>(null)
 
@@ -47,40 +48,25 @@ export default function ProfilePage() {
     },
   })
 
-  async function detectLocation() {
+  async function searchCity() {
+    if (!citySearch.trim()) return
     setLocLoading(true)
     setLocError(null)
     try {
-      if (!navigator.geolocation) throw new Error('non-dispo')
-      let lat: number
-      let lng: number
-      try {
-        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000 })
-        )
-        lat = pos.coords.latitude
-        lng = pos.coords.longitude
-      } catch {
-        throw new Error('refusé')
-      }
-
-      // Reverse geocode
-      const geoResp = await fetch(
-        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=10`,
-        { headers: { 'User-Agent': 'CycloTrack/1.0' } }
+      const r = await fetch(
+        `https://nominatim.openstreetmap.org/search?q=${encodeURIComponent(citySearch)}&format=json&limit=1&addressdetails=1`,
+        { headers: { 'Accept-Language': 'fr' } }
       )
-      const geoData = await geoResp.json()
-      const addr = geoData.address ?? {}
-      const city = addr.city ?? addr.town ?? addr.village ?? addr.county ?? ''
-      const state = addr.state ?? ''
-      const cityLabel = city ? (state ? `${city}, ${state}` : city) : state
-
-      setForm(f => ({ ...f, homeLat: lat, homeLng: lng, homeCity: cityLabel }))
-    } catch (e: any) {
-      const msg = e?.message === 'refusé'
-        ? 'Géolocalisation refusée. Autorise-la dans les paramètres du navigateur ou saisis ta ville manuellement.'
-        : 'Géolocalisation indisponible. Saisis ta ville manuellement.'
-      setLocError(msg)
+      const results = await r.json()
+      if (!results.length) throw new Error('Ville introuvable')
+      const { lat, lon, address } = results[0]
+      const city = address?.city ?? address?.town ?? address?.village ?? address?.county ?? citySearch
+      const state = address?.state ?? ''
+      const cityLabel = city ? (state ? `${city}, ${state}` : city) : citySearch
+      setForm(f => ({ ...f, homeLat: parseFloat(lat), homeLng: parseFloat(lon), homeCity: cityLabel }))
+      setCitySearch('')
+    } catch {
+      setLocError('Ville introuvable. Vérifie l\'orthographe et réessaie.')
     } finally {
       setLocLoading(false)
     }
@@ -129,32 +115,37 @@ export default function ProfilePage() {
         <p className="text-xs text-gray-400 dark:text-slate-500 mb-4">
           Utilisée par le coach IA pour proposer des sorties adaptées à ton terrain local.
         </p>
-        <div className="flex gap-2 items-end">
-          <div className="flex-1">
-            <label className="block text-sm font-medium mb-1 text-gray-600 dark:text-slate-400">Ville / région</label>
-            <input
-              type="text"
-              placeholder="ex: Grenoble, Auvergne-Rhône-Alpes"
-              value={form.homeCity}
-              onChange={e => setForm(f => ({ ...f, homeCity: e.target.value }))}
-              className="w-full border dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500"
-            />
+        {form.homeCity && (
+          <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg">
+            <span className="text-sm text-green-700 dark:text-green-300">📍 {form.homeCity}</span>
+            <button
+              type="button"
+              onClick={() => setForm(f => ({ ...f, homeLat: null, homeLng: null, homeCity: '' }))}
+              className="ml-auto text-xs text-gray-400 hover:text-red-500"
+            >
+              Modifier
+            </button>
           </div>
+        )}
+        <div className="flex gap-2">
+          <input
+            type="text"
+            placeholder="Rechercher une ville (ex: Lyon, Grenoble...)"
+            value={citySearch}
+            onChange={e => setCitySearch(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && searchCity()}
+            className="flex-1 border dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500"
+          />
           <button
             type="button"
-            onClick={detectLocation}
-            disabled={locLoading}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border dark:border-slate-600 text-sm text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700 disabled:opacity-50 whitespace-nowrap"
+            onClick={searchCity}
+            disabled={locLoading || !citySearch.trim()}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-blue-600 text-white text-sm hover:bg-blue-700 disabled:opacity-50 whitespace-nowrap"
           >
-            {locLoading ? <Loader2 size={14} className="animate-spin" /> : <MapPin size={14} />}
-            {locLoading ? 'Détection...' : 'Détecter'}
+            {locLoading ? <Loader2 size={14} className="animate-spin" /> : <Search size={14} />}
+            {locLoading ? '...' : 'Chercher'}
           </button>
         </div>
-        {form.homeLat && (
-          <p className="text-xs text-gray-400 dark:text-slate-500 mt-2">
-            📍 {form.homeLat.toFixed(4)}, {form.homeLng?.toFixed(4)}
-          </p>
-        )}
         {locError && <p className="text-xs text-red-500 mt-2">{locError}</p>}
       </div>
 
