@@ -177,7 +177,7 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
 
     // GET /plan/suggest — IA suggests next ride based on recent activity
     [HttpGet("suggest")]
-    public async Task<IActionResult> Suggest()
+    public async Task<IActionResult> Suggest([FromQuery] double? lat, [FromQuery] double? lng)
     {
         var user = await userRepo.GetByIdAsync(UserId);
         if (user is null) return NotFound();
@@ -188,6 +188,28 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
             .Take(10)
             .Select(r => new { r.StartedAt, r.DistanceKm, r.ElevationGainM, r.DurationSec, r.AvgWatts, r.AvgBpm })
             .ToListAsync();
+
+        // Reverse geocode user position if provided
+        string? locationName = null;
+        if (lat.HasValue && lng.HasValue)
+        {
+            try
+            {
+                var geoClient = httpClientFactory.CreateClient();
+                geoClient.DefaultRequestHeaders.UserAgent.ParseAdd("CycloTrack/1.0");
+                var geoResp = await geoClient.GetFromJsonAsync<JsonElement>(
+                    $"https://nominatim.openstreetmap.org/reverse?lat={lat.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}&lon={lng.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)}&format=json&zoom=10");
+                var addr = geoResp.GetProperty("address");
+                locationName = addr.TryGetProperty("city", out var city) ? city.GetString()
+                    : addr.TryGetProperty("town", out var town) ? town.GetString()
+                    : addr.TryGetProperty("village", out var village) ? village.GetString()
+                    : addr.TryGetProperty("county", out var county) ? county.GetString()
+                    : null;
+                if (addr.TryGetProperty("state", out var state) && !string.IsNullOrEmpty(locationName))
+                    locationName += $", {state.GetString()}";
+            }
+            catch { /* géolocation optionnelle */ }
+        }
 
         var sb = new StringBuilder();
         sb.AppendLine("Tu es un coach cycliste. Analyse les sorties récentes de ce cycliste et suggère LA prochaine sortie idéale.");
@@ -200,10 +222,13 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
         sb.AppendLine("  \"durationEstMin\": <nombre entier>,");
         sb.AppendLine("  \"type\": \"récupération\" | \"endurance\" | \"seuil\" | \"long\",");
         sb.AppendLine("  \"intensity\": \"beginner\" | \"medium\" | \"hard\" | \"pro\",");
-        sb.AppendLine("  \"title\": \"<titre court de la sortie proposée>\",");
+        sb.AppendLine("  \"title\": \"<titre court et concret incluant un lieu ou type de route de la région>\",");
         sb.AppendLine("  \"reasoning\": \"<1-2 phrases expliquant pourquoi cette sortie maintenant>\"");
         sb.AppendLine("}");
         sb.AppendLine();
+
+        if (locationName != null)
+            sb.AppendLine($"Zone géographique de l'utilisateur : {locationName}. Propose une sortie adaptée au terrain local (cols, routes cyclables, paysages typiques de cette région). Intègre le nom de la région dans le titre si pertinent.");
 
         if (user.Ftp.HasValue) sb.AppendLine($"FTP : {user.Ftp} W");
         if (user.MaxHrBpm.HasValue) sb.AppendLine($"FC max : {user.MaxHrBpm} bpm");

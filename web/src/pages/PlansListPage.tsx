@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
@@ -43,9 +43,23 @@ const INTENSITY_LABEL: Record<string, string> = {
 }
 
 function AiSuggestionCard({ onCreatePlan }: { onCreatePlan: (s: AiSuggestion) => void }) {
+  const [userPos, setUserPos] = useState<[number, number] | null>(null)
+  const posRequested = useRef(false)
+  useEffect(() => {
+    if (posRequested.current) return
+    posRequested.current = true
+    navigator.geolocation.getCurrentPosition(
+      p => setUserPos([p.coords.latitude, p.coords.longitude]),
+      () => {}
+    )
+  }, [])
+
   const { data, isLoading, refetch } = useQuery<AiSuggestion>({
-    queryKey: ['plan-suggest'],
-    queryFn: () => api.get('/plan/suggest').then(r => r.data),
+    queryKey: ['plan-suggest', userPos],
+    queryFn: () => {
+      const params = userPos ? `?lat=${userPos[0]}&lng=${userPos[1]}` : ''
+      return api.get(`/plan/suggest${params}`).then(r => r.data)
+    },
     staleTime: 1000 * 60 * 5,
   })
 

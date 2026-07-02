@@ -1,5 +1,5 @@
-import { useState, useRef } from 'react'
-import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents } from 'react-leaflet'
+import { useState, useRef, useEffect } from 'react'
+import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents, useMap } from 'react-leaflet'
 import GradientPolyline, { GradientLegend } from '@/components/GradientPolyline'
 import ColStats, { ClimbSegment, detectCols } from '@/components/ColStats'
 import WeatherForecast from '@/components/WeatherForecast'
@@ -82,6 +82,18 @@ function parseWaypoints(url: string): [number, number][] {
 }
 
 
+function MapCenterOnUser({ pos }: { pos: [number, number] | null }) {
+  const map = useMap()
+  const centered = useRef(false)
+  useEffect(() => {
+    if (pos && !centered.current) {
+      centered.current = true
+      map.setView(pos, 13)
+    }
+  }, [pos, map])
+  return null
+}
+
 function MapClickHandler({ editMode, poiMode, onMapClick, onPoiClick }: { editMode: boolean; poiMode: boolean; onMapClick: (lat: number, lng: number) => void; onPoiClick: (lat: number, lng: number) => void }) {
   useMapEvents({
     click(e) {
@@ -96,6 +108,14 @@ function MapClickHandler({ editMode, poiMode, onMapClick, onPoiClick }: { editMo
 const startIcon = new L.Icon({ iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png', iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png', shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41] })
 
 export default function PlanPage() {
+  const [userPos, setUserPos] = useState<[number, number] | null>(null)
+  useEffect(() => {
+    navigator.geolocation.getCurrentPosition(
+      p => setUserPos([p.coords.latitude, p.coords.longitude]),
+      () => {} // ignore denial, keep default center
+    )
+  }, [])
+
   const [url, setUrl] = useState('')
   const [title, setTitle] = useState('')
   const [plannedDate, setPlannedDate] = useState('')
@@ -280,7 +300,7 @@ export default function PlanPage() {
   const center: [number, number] = route?.coords.length
     ? route.coords[Math.floor(route.coords.length / 2)]
     : waypoints.length ? waypoints[Math.floor(waypoints.length / 2)]
-    : [46.5, 2.5]
+    : userPos ?? [46.5, 2.5]
 
   const mapZoom = route?.coords.length ? 13 : 6
 
@@ -354,6 +374,7 @@ export default function PlanPage() {
       <div className="rounded-xl overflow-hidden border dark:border-slate-700 h-80 mb-4 relative">
         <MapContainer center={center} zoom={mapZoom} style={{ height: '100%', width: '100%' }} scrollWheelZoom>
           <TileLayer url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png" />
+          {!route && waypoints.length === 0 && <MapCenterOnUser pos={userPos} />}
           <MapClickHandler
             editMode={editMode} poiMode={poiMode}
             onMapClick={handleMapClick}
