@@ -447,7 +447,7 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
         if (isLong || isHard)
         {
             sb.AppendLine($"### {nextNum + 1}. Ravitaillement & récupération");
-            sb.AppendLine($"La sortie est {'longue et/ou intense'.TrimEnd('/')}: donne 2-3 bullets précis (km de ravitaillement, quantités réelles basées sur {req.EstimatedDurationMin / 60}h d'effort, récupération post-sortie adaptée).");
+            sb.AppendLine($"La sortie est longue et/ou intense : donne 2-3 bullets précis (km de ravitaillement, quantités réelles basées sur {req.EstimatedDurationMin / 60}h d'effort, récupération post-sortie adaptée).");
         }
 
         return sb.ToString();
