@@ -178,7 +178,7 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
 
     // GET /plan/suggest — IA suggests next ride based on recent activity
     [HttpGet("suggest")]
-    public async Task<IActionResult> Suggest([FromQuery] double? lat, [FromQuery] double? lng)
+    public async Task<IActionResult> Suggest([FromQuery] double? lat, [FromQuery] double? lng, [FromQuery] int? durationMin)
     {
         var user = await userRepo.GetByIdAsync(UserId);
         if (user is null) return NotFound();
@@ -234,6 +234,14 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
 
         if (locationName != null)
             sb.AppendLine($"Zone géographique de l'utilisateur : {locationName}. Propose une sortie adaptée au terrain local (cols, routes cyclables, paysages typiques de cette région). Intègre le nom de la région dans le titre si pertinent.");
+
+        if (durationMin.HasValue)
+        {
+            var h = durationMin.Value / 60;
+            var m = durationMin.Value % 60;
+            var durationLabel = m == 0 ? $"{h}h" : $"{h}h{m:D2}";
+            sb.AppendLine($"Durée souhaitée par l'utilisateur : environ {durationLabel} ({durationMin} minutes). Adapte la distance et le dénivelé en conséquence. Le champ durationEstMin de ta réponse DOIT être proche de {durationMin}.");
+        }
 
         if (user.Ftp.HasValue) sb.AppendLine($"FTP : {user.Ftp} W");
         if (user.MaxHrBpm.HasValue) sb.AppendLine($"FC max : {user.MaxHrBpm} bpm");

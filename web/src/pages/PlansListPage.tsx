@@ -45,15 +45,27 @@ const INTENSITY_LABEL: Record<string, string> = {
   pro: '🔴 Pro',
 }
 
+const DURATION_OPTIONS = [
+  { value: 60,  label: '1h' },
+  { value: 90,  label: '1h30' },
+  { value: 120, label: '2h' },
+  { value: 180, label: '3h' },
+  { value: 240, label: '4h' },
+  { value: 300, label: '5h+' },
+]
+
 function AiSuggestionCard({ onCreatePlan }: { onCreatePlan: (s: AiSuggestion) => void }) {
   const user = useAuthStore(s => s.user)
   const hasLocation = !!(user?.homeLat && user?.homeLng)
+  const [durationMin, setDurationMin] = useState<number>(120)
 
   const { data, isLoading, refetch } = useQuery<AiSuggestion>({
-    queryKey: ['plan-suggest', user?.homeLat, user?.homeLng],
+    queryKey: ['plan-suggest', user?.homeLat, user?.homeLng, durationMin],
     queryFn: () => {
-      const params = hasLocation ? `?lat=${user!.homeLat}&lng=${user!.homeLng}` : ''
-      return api.get(`/plan/suggest${params}`).then(r => r.data)
+      const p = new URLSearchParams()
+      if (hasLocation) { p.set('lat', String(user!.homeLat)); p.set('lng', String(user!.homeLng)) }
+      p.set('durationMin', String(durationMin))
+      return api.get(`/plan/suggest?${p}`).then(r => r.data)
     },
     staleTime: 1000 * 60 * 5,
   })
@@ -81,10 +93,23 @@ function AiSuggestionCard({ onCreatePlan }: { onCreatePlan: (s: AiSuggestion) =>
 
   return (
     <div className="bg-purple-50 dark:bg-purple-900/20 border border-purple-200 dark:border-purple-700 rounded-xl p-5 mb-6">
-      <div className="flex items-center gap-2 mb-3">
+      <div className="flex items-center gap-2 mb-3 flex-wrap">
         <Brain size={16} className="text-purple-600 dark:text-purple-400" />
         <span className="text-sm font-semibold text-purple-800 dark:text-purple-300">Suggestion du coach IA</span>
-        <button onClick={() => refetch()} className="ml-auto text-xs text-purple-500 hover:underline">Actualiser</button>
+        <div className="ml-auto flex items-center gap-2">
+          <div className="flex rounded-lg overflow-hidden border border-purple-200 dark:border-purple-700 text-xs">
+            {DURATION_OPTIONS.map(opt => (
+              <button
+                key={opt.value}
+                onClick={() => setDurationMin(opt.value)}
+                className={`px-2.5 py-1 transition-colors ${durationMin === opt.value ? 'bg-purple-600 text-white' : 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/30'}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <button onClick={() => refetch()} className="text-xs text-purple-500 hover:underline">Actualiser</button>
+        </div>
       </div>
       <div className="flex items-start justify-between gap-4">
         <div className="flex-1">
