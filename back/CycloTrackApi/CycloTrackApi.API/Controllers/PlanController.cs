@@ -190,9 +190,13 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
             .Select(r => new { r.StartedAt, r.DistanceKm, r.ElevationGainM, r.DurationSec, r.AvgWatts, r.AvgBpm })
             .ToListAsync();
 
+        // Prefer query params, fall back to profile home location
+        lat ??= user.HomeLat;
+        lng ??= user.HomeLng;
+
         // Reverse geocode user position if provided
-        string? locationName = null;
-        if (lat.HasValue && lng.HasValue)
+        string? locationName = user.HomeCity; // use stored city name if available
+        if (lat.HasValue && lng.HasValue && locationName == null)
         {
             try
             {

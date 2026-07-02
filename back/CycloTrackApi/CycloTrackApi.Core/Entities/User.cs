@@ -22,6 +22,10 @@ public class User
     public string? PasswordResetToken { get; set; }
     public DateTime? PasswordResetExpiry { get; set; }
 
+    public double? HomeLat { get; set; }
+    public double? HomeLng { get; set; }
+    public string? HomeCity { get; set; }
+
     public ICollection<Ride> Rides { get; set; } = [];
     public ICollection<Goal> Goals { get; set; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];

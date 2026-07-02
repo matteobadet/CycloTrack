@@ -11,6 +11,9 @@ interface AuthUser {
   ftp?: number | null
   maxHrBpm?: number | null
   goal?: string | null
+  homeLat?: number | null
+  homeLng?: number | null
+  homeCity?: string | null
 }
 
 interface AuthState {

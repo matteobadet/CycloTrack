@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useMutation } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
 import { useAuthStore } from '@/stores/authStore'
-import { User, Save } from 'lucide-react'
+import { User, Save, MapPin, Loader2 } from 'lucide-react'
 
 const GOALS = [
   { value: 'endurance', label: '🚴 Endurance', desc: 'Développer ma base aérobie et ma résistance' },
@@ -20,8 +20,13 @@ export default function ProfilePage() {
     ftp: user?.ftp ? String(user.ftp) : '',
     maxHrBpm: user?.maxHrBpm ? String(user.maxHrBpm) : '',
     goal: user?.goal ?? '',
+    homeLat: user?.homeLat ?? null as number | null,
+    homeLng: user?.homeLng ?? null as number | null,
+    homeCity: user?.homeCity ?? '',
   })
   const [saved, setSaved] = useState(false)
+  const [locLoading, setLocLoading] = useState(false)
+  const [locError, setLocError] = useState<string | null>(null)
 
   const { mutate: save, isPending } = useMutation({
     mutationFn: () => api.put('/auth/me', {
@@ -31,6 +36,9 @@ export default function ProfilePage() {
       ftp: form.ftp ? Number(form.ftp) : null,
       maxHrBpm: form.maxHrBpm ? Number(form.maxHrBpm) : null,
       goal: form.goal || null,
+      homeLat: form.homeLat,
+      homeLng: form.homeLng,
+      homeCity: form.homeCity || null,
     }),
     onSuccess: ({ data }) => {
       setAuth(data, useAuthStore.getState().accessToken ?? '')
@@ -39,13 +47,56 @@ export default function ProfilePage() {
     },
   })
 
+  async function detectLocation() {
+    setLocLoading(true)
+    setLocError(null)
+    try {
+      // Try GPS first
+      let lat: number | null = null
+      let lng: number | null = null
+      if (navigator.geolocation) {
+        try {
+          const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+            navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000 })
+          )
+          lat = pos.coords.latitude
+          lng = pos.coords.longitude
+        } catch {}
+      }
+      // IP fallback
+      if (lat === null) {
+        const r = await fetch('https://ipapi.co/json/')
+        const d = await r.json()
+        if (d.latitude && d.longitude) { lat = d.latitude; lng = d.longitude }
+      }
+      if (lat === null || lng === null) throw new Error('Position introuvable')
+
+      // Reverse geocode
+      const geoResp = await fetch(
+        `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json&zoom=10`,
+        { headers: { 'User-Agent': 'CycloTrack/1.0' } }
+      )
+      const geoData = await geoResp.json()
+      const addr = geoData.address ?? {}
+      const city = addr.city ?? addr.town ?? addr.village ?? addr.county ?? ''
+      const state = addr.state ?? ''
+      const cityLabel = city ? (state ? `${city}, ${state}` : city) : state
+
+      setForm(f => ({ ...f, homeLat: lat, homeLng: lng, homeCity: cityLabel }))
+    } catch {
+      setLocError('Impossible de détecter la position. Saisissez votre ville manuellement.')
+    } finally {
+      setLocLoading(false)
+    }
+  }
+
   const field = (label: string, key: keyof typeof form, type = 'text', placeholder = '') => (
     <div>
       <label className="block text-sm font-medium mb-1 text-gray-600 dark:text-slate-400">{label}</label>
       <input
         type={type}
         placeholder={placeholder}
-        value={form[key]}
+        value={form[key] as string}
         onChange={e => setForm(f => ({ ...f, [key]: e.target.value }))}
         className="w-full border dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500"
       />
@@ -74,6 +125,41 @@ export default function ProfilePage() {
             {field('Poids (kg)', 'weightKg', 'number', '70')}
           </div>
         </div>
+      </div>
+
+      {/* Zone de départ */}
+      <div className="bg-white dark:bg-slate-800 rounded-xl border dark:border-slate-700 shadow-sm p-6 mb-5">
+        <h2 className="font-semibold text-gray-900 dark:text-white mb-1">Zone de départ</h2>
+        <p className="text-xs text-gray-400 dark:text-slate-500 mb-4">
+          Utilisée par le coach IA pour proposer des sorties adaptées à ton terrain local.
+        </p>
+        <div className="flex gap-2 items-end">
+          <div className="flex-1">
+            <label className="block text-sm font-medium mb-1 text-gray-600 dark:text-slate-400">Ville / région</label>
+            <input
+              type="text"
+              placeholder="ex: Grenoble, Auvergne-Rhône-Alpes"
+              value={form.homeCity}
+              onChange={e => setForm(f => ({ ...f, homeCity: e.target.value }))}
+              className="w-full border dark:border-slate-600 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white dark:bg-slate-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500"
+            />
+          </div>
+          <button
+            type="button"
+            onClick={detectLocation}
+            disabled={locLoading}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-lg border dark:border-slate-600 text-sm text-gray-600 dark:text-slate-300 hover:bg-gray-50 dark:hover:bg-slate-700 disabled:opacity-50 whitespace-nowrap"
+          >
+            {locLoading ? <Loader2 size={14} className="animate-spin" /> : <MapPin size={14} />}
+            {locLoading ? 'Détection...' : 'Détecter'}
+          </button>
+        </div>
+        {form.homeLat && (
+          <p className="text-xs text-gray-400 dark:text-slate-500 mt-2">
+            📍 {form.homeLat.toFixed(4)}, {form.homeLng?.toFixed(4)}
+          </p>
+        )}
+        {locError && <p className="text-xs text-red-500 mt-2">{locError}</p>}
       </div>
 
       {/* Profil fitness */}
@@ -115,7 +201,7 @@ export default function ProfilePage() {
         </div>
       </div>
 
-      {/* Bouton sauvegarder — sticky en bas */}
+      {/* Bouton sauvegarder */}
       <div className="sticky bottom-4 z-10 mb-5">
         <button
           onClick={() => save()}

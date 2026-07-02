@@ -162,6 +162,9 @@ public class AuthController(
         if (req.Ftp.HasValue) user.Ftp = req.Ftp;
         if (req.MaxHrBpm.HasValue) user.MaxHrBpm = req.MaxHrBpm;
         if (!string.IsNullOrEmpty(req.Goal)) user.Goal = req.Goal;
+        if (req.HomeLat.HasValue) user.HomeLat = req.HomeLat;
+        if (req.HomeLng.HasValue) user.HomeLng = req.HomeLng;
+        if (req.HomeCity != null) user.HomeCity = req.HomeCity;
         await userRepo.UpdateAsync(user);
         return Ok(ToDto(user));
     }
@@ -199,5 +202,5 @@ public class AuthController(
         return value;
     }
 
-    private static UserDto ToDto(User u) => new(u.Id, u.Email, u.Pseudo, u.Role, u.HeightCm, u.WeightKg, u.Ftp, u.MaxHrBpm, u.Goal);
+    private static UserDto ToDto(User u) => new(u.Id, u.Email, u.Pseudo, u.Role, u.HeightCm, u.WeightKg, u.Ftp, u.MaxHrBpm, u.Goal, u.HomeLat, u.HomeLng, u.HomeCity);
 }
