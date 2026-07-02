@@ -409,49 +409,46 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
         }
 
         // ── Instructions de format ──
+        var isLong = req.EstimatedDurationMin >= 90;
+        var isHard = req.Difficulty is "hard" or "pro";
+
         sb.AppendLine();
-        sb.AppendLine("## Structure de ta réponse (OBLIGATOIRE)");
+        sb.AppendLine("## Tes instructions");
+        sb.AppendLine();
+        sb.AppendLine("RÈGLES ABSOLUES :");
+        sb.AppendLine("- Réponds en français, ton de coach direct (pas de rapport médical)");
+        sb.AppendLine("- Commente uniquement ce qui ressort vraiment de CES données. Si une donnée est absente, ne l'invente pas.");
+        sb.AppendLine("- Pas de repas génériques ('500g de pâtes', '300g de flocons d'avoine') — soit spécifique aux conditions réelles ou ne parle pas de nutrition");
         sb.AppendLine();
         sb.AppendLine("### 1. Bilan de forme");
-        sb.AppendLine("En 2-3 phrases : évalue l'état de fraîcheur du cycliste selon son historique récent et adapte le niveau d'ambition de la sortie.");
+        sb.AppendLine("2 phrases maximum, basées sur l'historique récent fourni. Dis clairement si les jambes seront fraîches ou fatiguées et ce que ça implique pour l'ambition de la sortie.");
         sb.AppendLine();
         if (req.Cols is { Count: > 0 })
         {
             sb.AppendLine("### 2. Stratégie par montée");
-            sb.AppendLine("Pour chacune des montées détectées :");
-            sb.AppendLine("- Cadence recommandée, position (assis/danseuse), puissance cible ou % FCmax");
-            sb.AppendLine("- Moment de ravitaillement (avant la montée, après le sommet)");
-            sb.AppendLine("- Piège à éviter (partir trop fort, se laisser décrocher…)");
+            sb.AppendLine("Pour CHAQUE montée listée ci-dessus, donne en 3 bullets :");
+            sb.AppendLine("- Cadence et position recommandées");
+            sb.AppendLine("- Puissance cible en W (si FTP connu) ou % FCmax, avec la zone");
+            sb.AppendLine("- 1 piège concret à éviter sur ce type de pente");
             sb.AppendLine();
         }
-        if (req.Steps is { Count: > 0 })
+        var nextNum = req.Cols is { Count: > 0 } ? 3 : 2;
+        sb.AppendLine($"### {nextNum}. Plan d'effort par phases");
+        sb.AppendLine($"Découpe la sortie en {(req.DistanceKm > 50 ? "4-5" : "3")} phases (km X→Y). Pour chaque phase : terrain, puissance/FC cible, 1 conseil tactique.");
+        sb.AppendLine("Pas de prose, format tableau ou bullets courts.");
+        sb.AppendLine();
+        if (weather != null)
         {
-            sb.AppendLine(req.Cols is { Count: > 0 } ? "### 3. Objectifs par étape de navigation" : "### 2. Objectifs par étape de navigation");
-            sb.AppendLine("Reprends le tableau d'étapes fourni et complète la colonne 'objectif' avec :");
-            sb.AppendLine("- Puissance en W (ou % FTP) OU % FCmax si pas de capteur puissance");
-            sb.AppendLine("- Zone cardiaque (Z1-Z5)");
-            sb.AppendLine("- Un mot-clé tactique si pertinent (ex: 'gérer', 'relancer', 'boire', 'gel')");
-            sb.AppendLine("Formate en tableau Markdown.");
+            sb.AppendLine($"### {nextNum + 1}. Tenue & conditions");
+            sb.AppendLine("1-2 bullets sur la tenue et les adaptations liées à la météo prévue. Seulement si quelque chose sort de l'ordinaire (chaleur, pluie, vent fort).");
             sb.AppendLine();
-            var nextSectionNum = (req.Cols is { Count: > 0 } ? 4 : 3);
-            sb.AppendLine($"### {nextSectionNum}. Plan global par phases");
+            nextNum++;
         }
-        else
+        if (isLong || isHard)
         {
-            sb.AppendLine(req.Cols is { Count: > 0 } ? "### 3. Plan global par phases" : "### 2. Plan global par phases");
+            sb.AppendLine($"### {nextNum + 1}. Ravitaillement & récupération");
+            sb.AppendLine($"La sortie est {'longue et/ou intense'.TrimEnd('/')}: donne 2-3 bullets précis (km de ravitaillement, quantités réelles basées sur {req.EstimatedDurationMin / 60}h d'effort, récupération post-sortie adaptée).");
         }
-        sb.AppendLine("Divise la sortie en 3-5 phases (km X→Y). Pour chaque phase : terrain, puissance/FC cible, ravitaillement, conseil tactique.");
-        sb.AppendLine();
-        sb.AppendLine("### 4. Préparation (veille + matin du départ)");
-        sb.AppendLine("- Repas du soir avec quantités");
-        sb.AppendLine("- Petit-déjeuner avec quantités et timing");
-        if (weather != null) sb.AppendLine("- Tenue recommandée selon la météo prévue");
-        sb.AppendLine();
-        sb.AppendLine("### 5. Récupération post-sortie");
-        sb.AppendLine("- Fenêtre de récupération nutritionnelle avec quantités");
-        sb.AppendLine("- Conseil récupération active si sortie chargée");
-        sb.AppendLine();
-        sb.AppendLine("Sois PRÉCIS : watts, bpm, grammes, ml, km. Adapte chaque conseil au niveau **" + difficultyLabel + "** et aux données fournies.");
 
         return sb.ToString();
     }
