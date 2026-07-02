@@ -10,8 +10,7 @@ import { api } from '@/lib/axios'
 import { computeRoute, RouteData } from '@/lib/routing'
 import { parseGpx } from '@/lib/gpx'
 import { Loader2, MapPin, Brain, AlertCircle, Save, Calendar, Trash2, Edit2, Check, Upload } from 'lucide-react'
-import ReactMarkdown from 'react-markdown'
-import remarkGfm from 'remark-gfm'
+import PlanAiAdvice from '@/components/PlanAiAdvice'
 
 export interface PlanPoi {
   lat: number
@@ -99,7 +98,9 @@ const startIcon = new L.Icon({ iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/im
 export default function PlanPage() {
   const [url, setUrl] = useState('')
   const [title, setTitle] = useState('')
-  const [plannedAt, setPlannedAt] = useState('')
+  const [plannedDate, setPlannedDate] = useState('')
+  const [plannedTime, setPlannedTime] = useState('08:00')
+  const plannedAt = plannedDate ? `${plannedDate}T${plannedTime}` : ''
   const [difficulty, setDifficulty] = useState<Difficulty>('medium')
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -312,10 +313,15 @@ export default function PlanPage() {
           placeholder="Nom de la sortie"
           className="flex-1 border dark:border-slate-600 rounded-lg px-4 py-2.5 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-slate-500 focus:outline-none focus:ring-2 focus:ring-blue-500"
         />
-        <div className="relative">
-          <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
-          <input type="datetime-local" value={plannedAt} onChange={e => setPlannedAt(e.target.value)}
-            className="pl-9 border dark:border-slate-600 rounded-lg px-4 py-2.5 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+        <div className="flex items-center gap-2">
+          <div className="relative">
+            <Calendar size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <input type="date" value={plannedDate} onChange={e => setPlannedDate(e.target.value)}
+              className="pl-9 pr-3 border dark:border-slate-600 rounded-lg py-2.5 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+          <input type="time" value={plannedTime} onChange={e => setPlannedTime(e.target.value)}
+            className="border dark:border-slate-600 rounded-lg px-3 py-2.5 text-sm bg-white dark:bg-slate-800 text-gray-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500"
           />
         </div>
       </div>
@@ -526,9 +532,7 @@ export default function PlanPage() {
               )}
             </div>
             {aiAdvice ? (
-              <div className="prose prose-sm max-w-none text-gray-700 dark:text-gray-300 dark:prose-headings:text-white dark:prose-strong:text-white">
-                <ReactMarkdown remarkPlugins={[remarkGfm]}>{aiAdvice}</ReactMarkdown>
-              </div>
+              <PlanAiAdvice advice={aiAdvice} />
             ) : (
               <p className="text-sm text-gray-400 dark:text-slate-500">
                 Génère un plan structuré par étapes avec objectifs de puissance/FC, ravitaillements aux bons kilomètres, et conseils nutrition.

@@ -381,7 +381,7 @@ function RideCard({ ride, onReact, currentUserId, followingIds, onFollow, onUnfo
           {ride.userPseudo[0]?.toUpperCase()}
         </div>
         <div className="flex-1 min-w-0">
-          <p className="font-semibold text-sm dark:text-slate-100">{ride.userPseudo}</p>
+          <p className="font-semibold text-sm dark:text-slate-100 truncate max-w-[160px]">{ride.userPseudo}</p>
           <p className="text-xs text-slate-400" title={formatDate(ride.startedAt)}>{timeAgo(ride.startedAt)}</p>
         </div>
         {ride.userId !== currentUserId && (
@@ -655,7 +655,7 @@ export default function SocialPage() {
                     <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-sm ${isMe ? 'bg-blue-500 text-white' : 'bg-blue-100 dark:bg-blue-900/40 text-blue-600 dark:text-blue-400'}`}>
                       {entry.pseudo[0]?.toUpperCase()}
                     </div>
-                    <span className={`flex-1 font-medium dark:text-slate-100 ${isMe ? 'font-bold text-blue-700 dark:text-blue-300' : ''}`}>
+                    <span className={`flex-1 font-medium dark:text-slate-100 truncate min-w-0 ${isMe ? 'font-bold text-blue-700 dark:text-blue-300' : ''}`}>
                       {entry.pseudo}{isMe ? ' (moi)' : ''}
                     </span>
                     <span className="font-bold text-gray-700 dark:text-slate-300">{entry.value.toFixed(1)} {metricLabel[metric]}</span>
@@ -749,7 +749,7 @@ export default function SocialPage() {
                 <div className="w-9 h-9 rounded-full bg-blue-100 dark:bg-blue-900/40 flex items-center justify-center font-bold text-blue-600 dark:text-blue-400">
                   {u.pseudo[0]?.toUpperCase()}
                 </div>
-                <span className="flex-1 font-medium dark:text-slate-100">{u.pseudo}</span>
+                <span className="flex-1 font-medium dark:text-slate-100 truncate min-w-0">{u.pseudo}</span>
                 {u.isFollowing ? (
                   <button
                     onClick={() => unfollow(u.id)}
