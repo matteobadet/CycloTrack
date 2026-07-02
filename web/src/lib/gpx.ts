@@ -1,4 +1,52 @@
 import { encodePolyline, haversineM } from './routing'
+import type { RidePoint } from './types'
+
+function xmlEsc(s: string) {
+  return s.replace(/[<>&"]/g, c => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]!))
+}
+
+export function exportRideToGpx(name: string, points: RidePoint[]): string {
+  const trkpts = points.map(p => {
+    let s = `\n      <trkpt lat="${p.lat}" lon="${p.lng}">`
+    if (p.altitudeM != null) s += `<ele>${p.altitudeM.toFixed(1)}</ele>`
+    s += `<time>${new Date(p.timestamp).toISOString()}</time>`
+    if (p.bpm != null || p.cadenceRpm != null) {
+      s += `<extensions><gpxtpx:TrackPointExtension xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">`
+      if (p.bpm != null) s += `<gpxtpx:hr>${p.bpm}</gpxtpx:hr>`
+      if (p.cadenceRpm != null) s += `<gpxtpx:cad>${Math.round(p.cadenceRpm)}</gpxtpx:cad>`
+      s += `</gpxtpx:TrackPointExtension></extensions>`
+    }
+    s += `</trkpt>`
+    return s
+  }).join('')
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="CycloTrack" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>${xmlEsc(name)}</name>\n    <trkseg>${trkpts}\n    </trkseg>\n  </trk>\n</gpx>`
+}
+
+export function exportPlanToGpx(title: string, coords: [number, number][], elevProfile: { dist: number; alt: number }[]): string {
+  const totalDist = elevProfile.length > 0 ? elevProfile[elevProfile.length - 1].dist : 0
+  const trkpts = coords.map((c, i) => {
+    const distKm = coords.length > 1 ? (i / (coords.length - 1)) * totalDist : 0
+    let alt: number | null = null
+    if (elevProfile.length > 0) {
+      const after = elevProfile.find(p => p.dist >= distKm)
+      const before = [...elevProfile].reverse().find(p => p.dist <= distKm)
+      if (after && before) alt = after.dist === before.dist ? after.alt : before.alt + (after.alt - before.alt) * ((distKm - before.dist) / (after.dist - before.dist))
+      else alt = after?.alt ?? before?.alt ?? null
+    }
+    let s = `\n      <trkpt lat="${c[0]}" lon="${c[1]}">`
+    if (alt != null) s += `<ele>${alt.toFixed(1)}</ele>`
+    return s + `</trkpt>`
+  }).join('')
+  return `<?xml version="1.0" encoding="UTF-8"?>\n<gpx version="1.1" creator="CycloTrack" xmlns="http://www.topografix.com/GPX/1/1">\n  <trk>\n    <name>${xmlEsc(title)}</name>\n    <trkseg>${trkpts}\n    </trkseg>\n  </trk>\n</gpx>`
+}
+
+export function downloadGpx(content: string, filename: string) {
+  const blob = new Blob([content], { type: 'application/gpx+xml' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url; a.download = filename; a.click()
+  URL.revokeObjectURL(url)
+}
 
 export interface GpxRouteData {
   coords: [number, number][]

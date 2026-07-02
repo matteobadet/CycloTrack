@@ -7,7 +7,8 @@ import { api } from '@/lib/axios'
 import { computeRoute, decodePolyline, RouteData, elevationsFromProfile } from '@/lib/routing'
 import GradientPolyline, { GradientLegend } from '@/components/GradientPolyline'
 import ColStats, { ClimbSegment, detectCols } from '@/components/ColStats'
-import { Loader2, ArrowLeft, CheckCircle2, Calendar, Brain, Pencil, Copy, X, Check, MapPin, Trash2, Edit2 } from 'lucide-react'
+import { Loader2, ArrowLeft, CheckCircle2, Calendar, Brain, Pencil, Copy, X, Check, MapPin, Trash2, Edit2, Download } from 'lucide-react'
+import { exportPlanToGpx, downloadGpx } from '@/lib/gpx'
 import PlanAiAdvice from '@/components/PlanAiAdvice'
 import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
 import WeatherForecast from '@/components/WeatherForecast'
@@ -338,12 +339,18 @@ export default function PlanDetailPage() {
               <button onClick={startEdit} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700 border dark:border-slate-700">
                 <Pencil size={13} /> Modifier
               </button>
-              {plan.isCompleted && (
-                <button onClick={duplicate} disabled={duplicating} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700 border dark:border-slate-700 disabled:opacity-50">
-                  {duplicating ? <Loader2 size={13} className="animate-spin" /> : <Copy size={13} />}
-                  Dupliquer
+              {coords.length > 1 && (
+                <button
+                  onClick={() => { const gpx = exportPlanToGpx(plan.title, coords, elevProfile); downloadGpx(gpx, `plan_${plan.title.slice(0, 20).replace(/\s/g, '_')}.gpx`) }}
+                  className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700 border dark:border-slate-700"
+                >
+                  <Download size={13} /> GPX
                 </button>
               )}
+              <button onClick={duplicate} disabled={duplicating} className="flex items-center gap-1.5 px-3 py-2 rounded-lg text-sm text-gray-500 dark:text-slate-400 hover:bg-gray-100 dark:hover:bg-slate-700 border dark:border-slate-700 disabled:opacity-50">
+                {duplicating ? <Loader2 size={13} className="animate-spin" /> : <Copy size={13} />}
+                Dupliquer
+              </button>
               {!plan.isCompleted && (
                 <button onClick={markComplete} className="flex items-center gap-2 bg-green-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-green-700">
                   <CheckCircle2 size={14} />

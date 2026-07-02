@@ -29,8 +29,15 @@
         {
           "action": "VIEW",
           "autoVerify": true,
-          "data": [{ "scheme": "cyclotrack" }],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "data": [
+            {
+              "scheme": "cyclotrack"
+            }
+          ],
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ],
       "permissions": [
@@ -39,7 +46,12 @@
         "BLUETOOTH",
         "BLUETOOTH_SCAN",
         "BLUETOOTH_CONNECT",
-        "FOREGROUND_SERVICE"
+        "FOREGROUND_SERVICE",
+        "android.permission.BLUETOOTH",
+        "android.permission.BLUETOOTH_ADMIN",
+        "android.permission.BLUETOOTH_CONNECT",
+        "android.permission.ACCESS_COARSE_LOCATION",
+        "android.permission.ACCESS_FINE_LOCATION"
       ]
     },
     "web": {
@@ -54,6 +66,11 @@
           "locationAlwaysAndWhenInUsePermission": "CycloTrack utilise votre position GPS pour enregistrer votre parcours vélo."
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "d5ba4a60-1647-452a-b108-603833deceaf"
+      }
+    }
   }
 }

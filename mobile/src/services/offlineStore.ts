@@ -32,11 +32,12 @@ export async function saveRideLocally(ride: Omit<PendingRide, 'synced'>) {
   )
 }
 
-export async function syncPendingRides(): Promise<number> {
+export async function syncPendingRides(): Promise<{ synced: number; error?: string }> {
   const rows = db.getAllSync<{ local_id: string; data: string }>(
     'SELECT local_id, data FROM pending_rides WHERE synced = 0',
   )
   let synced = 0
+  let lastError: string | undefined
   for (const row of rows) {
     const ride: PendingRide = JSON.parse(row.data)
     try {
@@ -49,11 +50,11 @@ export async function syncPendingRides(): Promise<number> {
         elevationLossM: ride.stats.elevationLossM,
         avgSpeedKmh: ride.stats.avgSpeedKmh,
         maxSpeedKmh: ride.stats.maxSpeedKmh,
-        avgWatts: ride.stats.avgWatts,
-        maxWatts: ride.stats.maxWatts,
-        avgCadenceRpm: ride.stats.avgCadenceRpm,
-        avgBpm: ride.stats.avgBpm,
-        maxBpm: ride.stats.maxBpm,
+        avgWatts: ride.stats.avgWatts ?? null,
+        maxWatts: ride.stats.maxWatts ?? null,
+        avgCadenceRpm: ride.stats.avgCadenceRpm ?? null,
+        avgBpm: ride.stats.avgBpm ?? null,
+        maxBpm: ride.stats.maxBpm ?? null,
         caloriesBurned: ride.stats.caloriesBurned,
         feelBefore: ride.feelBefore ?? null,
         commentBefore: ride.commentBefore ?? null,
@@ -61,20 +62,22 @@ export async function syncPendingRides(): Promise<number> {
           timestamp: new Date(p.timestamp).toISOString(),
           lat: p.lat,
           lng: p.lng,
-          altitudeM: p.altitudeM,
-          speedKmh: p.speedKmh,
-          watts: p.watts,
-          bpm: p.bpm,
-          cadenceRpm: p.cadenceRpm,
+          altitudeM: p.altitudeM ?? null,
+          speedKmh: p.speedKmh ?? null,
+          watts: p.watts ?? null,
+          bpm: p.bpm ?? null,
+          cadenceRpm: p.cadenceRpm ?? null,
         })),
       })
       db.runSync('UPDATE pending_rides SET synced = 1 WHERE local_id = ?', [row.local_id])
       synced++
-    } catch {
-      // Garder la sortie en pending, réessayer plus tard
+    } catch (e: any) {
+      const status = e?.response?.status
+      const detail = e?.response?.data ? JSON.stringify(e.response.data) : e?.message
+      lastError = `HTTP ${status ?? '?'} — ${detail}`
     }
   }
-  return synced
+  return { synced, error: lastError }
 }
 
 export function getPendingCount(): number {

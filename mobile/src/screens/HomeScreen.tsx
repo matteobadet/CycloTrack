@@ -74,8 +74,9 @@ export default function HomeScreen({ navigation }: any) {
   }
 
   async function handleSync() {
-    const synced = await syncPendingRides()
-    Alert.alert('Synchronisation', `${synced} sortie(s) synchronisée(s).`)
+    const { synced, error } = await syncPendingRides()
+    if (error) Alert.alert('Erreur de synchronisation', error)
+    else Alert.alert('Synchronisation', `${synced} sortie(s) synchronisée(s).`)
     loadData()
   }
 

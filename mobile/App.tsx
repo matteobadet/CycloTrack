@@ -5,6 +5,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useAuthStore } from './src/stores/authStore'
 import { initDb, syncPendingRides, getPendingCount } from './src/services/offlineStore'
 import { useThemeStore, useIsDark } from './src/theme'
+import { bleService } from './src/services/bleService'
 
 import LoginScreen from './src/screens/LoginScreen'
 import RegisterScreen from './src/screens/RegisterScreen'
@@ -29,13 +30,17 @@ export default function App() {
     initDb()
     loadFromStorage()
     loadOverride()
+    // Auto-reconnect previously paired sensors after BT is ready
+    bleService.requestPermissions().then(ok => {
+      if (ok) bleService.restoreSlots()
+    })
   }, [])
 
   // Sync offline rides as soon as the user is logged in
   useEffect(() => {
     if (!user) return
     const pending = getPendingCount()
-    if (pending > 0) syncPendingRides().catch(() => {})
+    if (pending > 0) syncPendingRides()
   }, [user])
 
   return (

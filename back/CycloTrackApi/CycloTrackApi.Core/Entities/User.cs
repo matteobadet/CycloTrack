@@ -19,6 +19,9 @@ public class User
     public string? SpotifyAccessToken { get; set; }
     public DateTime? SpotifyTokenExpiresAt { get; set; }
 
+    public string? PasswordResetToken { get; set; }
+    public DateTime? PasswordResetExpiry { get; set; }
+
     public ICollection<Ride> Rides { get; set; } = [];
     public ICollection<Goal> Goals { get; set; } = [];
     public ICollection<RefreshToken> RefreshTokens { get; set; } = [];

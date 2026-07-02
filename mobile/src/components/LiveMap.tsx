@@ -26,10 +26,29 @@ function buildInitialHtml() {
   var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([46.5, 2.5], 6);
   L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png').addTo(map);
 
-  var plannedLine = null;
+  var plannedAllCoords = [];
+  var remainingLine = null;
   var liveLine = L.polyline([], { color: '#2563eb', weight: 4 }).addTo(map);
   var posMarker = null;
   var firstPoint = true;
+
+  function closestIdx(coords, pos) {
+    var minD = Infinity, idx = 0;
+    for (var i = 0; i < coords.length; i++) {
+      var dlat = coords[i][0] - pos[0];
+      var dlng = coords[i][1] - pos[1];
+      var d = dlat * dlat + dlng * dlng;
+      if (d < minD) { minD = d; idx = i; }
+    }
+    return idx;
+  }
+
+  function trimRemaining(currentPos) {
+    if (!remainingLine || plannedAllCoords.length < 2) return;
+    var idx = closestIdx(plannedAllCoords, currentPos);
+    var remaining = plannedAllCoords.slice(idx);
+    remainingLine.setLatLngs(remaining.length > 1 ? remaining : []);
+  }
 
   function updatePos(coords) {
     if (!coords.length) return;
@@ -47,14 +66,19 @@ function buildInitialHtml() {
   window.updateMap = function(newLiveCoords) {
     liveLine.setLatLngs(newLiveCoords);
     updatePos(newLiveCoords);
+    if (newLiveCoords.length > 0) {
+      trimRemaining(newLiveCoords[newLiveCoords.length - 1]);
+    }
   };
 
   window.setPlannedRoute = function(coords) {
-    if (plannedLine) { map.removeLayer(plannedLine); plannedLine = null; }
+    plannedAllCoords = coords;
+    if (remainingLine) { map.removeLayer(remainingLine); remainingLine = null; }
     if (coords.length > 1) {
-      plannedLine = L.polyline(coords, { color: '#94a3b8', weight: 3, dashArray: '8,6', opacity: 0.7 }).addTo(map);
+      remainingLine = L.polyline(coords, { color: '#f97316', weight: 3, dashArray: '10,7', opacity: 0.85 }).addTo(map);
+      remainingLine.bringToBack();
       if (firstPoint) {
-        map.fitBounds(plannedLine.getBounds(), { padding: [20, 20] });
+        map.fitBounds(remainingLine.getBounds(), { padding: [20, 20] });
       }
     }
   };
@@ -65,10 +89,16 @@ function buildInitialHtml() {
 
 export default function LiveMap({ points, plannedCoords, style }: Props) {
   const webRef = useRef<WebView>(null)
+  const webReadyRef = useRef(false)
   const prevCountRef = useRef(0)
   const prevPlannedRef = useRef<[number, number][] | undefined>()
-  // Build HTML only once — never change source after mount
+  const pendingPlannedRef = useRef<[number, number][] | undefined>()
   const initialHtml = useMemo(() => buildInitialHtml(), [])
+
+  function injectPlanned(coords: [number, number][]) {
+    const json = JSON.stringify(coords)
+    webRef.current?.injectJavaScript(`window.setPlannedRoute(${json}); true;`)
+  }
 
   useEffect(() => {
     if (!webRef.current || points.length === prevCountRef.current) return
@@ -78,11 +108,22 @@ export default function LiveMap({ points, plannedCoords, style }: Props) {
   }, [points])
 
   useEffect(() => {
-    if (!webRef.current || !plannedCoords || plannedCoords === prevPlannedRef.current) return
+    if (!plannedCoords || plannedCoords === prevPlannedRef.current) return
     prevPlannedRef.current = plannedCoords
-    const json = JSON.stringify(plannedCoords)
-    webRef.current.injectJavaScript(`window.setPlannedRoute(${json}); true;`)
+    if (webReadyRef.current) {
+      injectPlanned(plannedCoords)
+    } else {
+      pendingPlannedRef.current = plannedCoords
+    }
   }, [plannedCoords])
+
+  function handleLoadEnd() {
+    webReadyRef.current = true
+    if (pendingPlannedRef.current) {
+      injectPlanned(pendingPlannedRef.current)
+      pendingPlannedRef.current = undefined
+    }
+  }
 
   return (
     <View style={[styles.container, style]}>
@@ -93,6 +134,7 @@ export default function LiveMap({ points, plannedCoords, style }: Props) {
         style={styles.webview}
         scrollEnabled={false}
         javaScriptEnabled
+        onLoadEnd={handleLoadEnd}
       />
     </View>
   )

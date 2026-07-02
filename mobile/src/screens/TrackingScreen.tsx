@@ -180,6 +180,28 @@ export default function TrackingScreen({ route, navigation }: any) {
     }).catch(() => {})
   }, [plannedRideId])
 
+  // Alert when a BLE sensor disconnects during a running ride
+  const prevConnRef = useRef<typeof conn | null>(null)
+  useEffect(() => {
+    if (status !== 'running') { prevConnRef.current = null; return }
+    const prev = prevConnRef.current
+    if (prev) {
+      const lost: string[] = []
+      if (prev.hr === 'connected' && conn.hr === 'disconnected' && conn.hrDeviceName)
+        lost.push(`❤️ Cardio (${conn.hrDeviceName})`)
+      if (prev.speed === 'connected' && conn.speed === 'disconnected' && conn.speedDeviceName)
+        lost.push(`💨 Vitesse (${conn.speedDeviceName})`)
+      if (prev.cadence === 'connected' && conn.cadence === 'disconnected' && conn.cadenceDeviceName)
+        lost.push(`🔄 Cadence (${conn.cadenceDeviceName})`)
+      if (prev.power === 'connected' && conn.power === 'disconnected' && conn.powerDeviceName)
+        lost.push(`⚡ Puissance (${conn.powerDeviceName})`)
+      if (lost.length > 0) {
+        Alert.alert('Capteur déconnecté', `${lost.join('\n')}\n\nReconnexion automatique en cours…`)
+      }
+    }
+    prevConnRef.current = conn
+  }, [conn, status])
+
   useEffect(() => {
     const onBle = (readings: Partial<import('../services/bleService').BleReadings>) => {
       setBle(prev => ({ ...prev, ...readings }))
@@ -374,11 +396,11 @@ export default function TrackingScreen({ route, navigation }: any) {
         </TouchableOpacity>
       )}
       {status === 'running' && (<>
-        <TouchableOpacity style={[s.ctrlBtn, { backgroundColor: t.amber }]} onPress={handlePause}>
+        <TouchableOpacity style={[s.ctrlBtn, { backgroundColor: t.amber, flex: 2 }]} onPress={handlePause}>
           <Text style={s.ctrlBtnText}>⏸ Pause</Text>
         </TouchableOpacity>
-        <TouchableOpacity style={[s.ctrlBtn, { backgroundColor: t.red }]} onPress={handleStop}>
-          <Text style={s.ctrlBtnText}>⏹ Terminer</Text>
+        <TouchableOpacity style={s.ctrlBtnStop} onPress={handleStop}>
+          <Text style={s.ctrlBtnStopText}>⏹</Text>
         </TouchableOpacity>
       </>)}
       {status === 'paused' && (<>
@@ -625,6 +647,8 @@ const styles = (t: Theme) => StyleSheet.create({
   controls:         { flexDirection: 'row', gap: 12, marginBottom: 10 },
   ctrlBtn:          { flex: 1, borderRadius: 14, padding: 16, alignItems: 'center' },
   ctrlBtnText:      { color: '#fff', fontWeight: 'bold', fontSize: 16 },
+  ctrlBtnStop:      { width: 52, borderRadius: 14, padding: 16, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderColor: t.red, backgroundColor: 'transparent' },
+  ctrlBtnStopText:  { color: t.red, fontWeight: 'bold', fontSize: 16 },
   saverBtn:         { borderRadius: 10, paddingVertical: 8, paddingHorizontal: 14, alignItems: 'center', borderWidth: 1, borderColor: t.border, backgroundColor: t.card },
   saverBtnActive:   { borderColor: '#16a34a', backgroundColor: 'rgba(22,163,74,0.12)' },
   saverBtnText:     { fontSize: 12, color: t.textMuted },

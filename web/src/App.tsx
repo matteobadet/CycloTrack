@@ -13,7 +13,8 @@ const SocialPage     = lazy(() => import('@/pages/SocialPage'))
 const ProfilePage    = lazy(() => import('@/pages/ProfilePage'))
 const PlanPage       = lazy(() => import('@/pages/PlanPage'))
 const PlansListPage  = lazy(() => import('@/pages/PlansListPage'))
-const PlanDetailPage = lazy(() => import('@/pages/PlanDetailPage'))
+const PlanDetailPage   = lazy(() => import('@/pages/PlanDetailPage'))
+const PublicRidePage  = lazy(() => import('@/pages/PublicRidePage'))
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
   const user = useAuthStore(s => s.user)
@@ -31,6 +32,7 @@ function PageLoader() {
 export default function App() {
   return (
     <Routes>
+      <Route path="/public/rides/:id" element={<Suspense fallback={<PageLoader />}><PublicRidePage /></Suspense>} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/register" element={<RegisterPage />} />
       <Route path="/" element={<RequireAuth><Layout /></RequireAuth>}>

@@ -1,7 +1,7 @@
 import { useState, useMemo } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Link } from 'react-router-dom'
-import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar } from 'recharts'
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer, BarChart, Bar, Legend } from 'recharts'
 import { api } from '@/lib/axios'
 import { Stats, Ride } from '@/lib/types'
 import { formatDuration, formatDateShort } from '@/lib/utils'
@@ -128,6 +128,57 @@ function FitnessWidget({ rides, ftp, maxHrBpm }: { rides: Ride[]; ftp: number; m
         <span className="text-orange-500 dark:text-orange-400 font-medium">ATL</span> = fatigue récente (7j).{' '}
         <span className={`font-medium ${tsbColor}`}>TSB = CTL − ATL</span> : positif → reposé, négatif → fatigué.
       </div>
+    </div>
+  )
+}
+
+const DAY_LABELS = ['Lun', 'Mar', 'Mer', 'Jeu', 'Ven', 'Sam', 'Dim']
+
+function WeekCompareWidget({ rides }: { rides: Ride[] }) {
+  const now = new Date()
+  // Monday of current week
+  const dayOfWeek = (now.getDay() + 6) % 7 // 0=Mon
+  const monday = new Date(now); monday.setDate(now.getDate() - dayOfWeek); monday.setHours(0, 0, 0, 0)
+  const lastMonday = new Date(monday); lastMonday.setDate(monday.getDate() - 7)
+  const lastSunday = new Date(monday); lastSunday.setDate(monday.getDate() - 1); lastSunday.setHours(23, 59, 59)
+
+  const data = DAY_LABELS.map((label, i) => {
+    const dayStart = new Date(monday); dayStart.setDate(monday.getDate() + i); dayStart.setHours(0,0,0,0)
+    const dayEnd   = new Date(dayStart); dayEnd.setHours(23,59,59,999)
+    const prevStart = new Date(lastMonday); prevStart.setDate(lastMonday.getDate() + i); prevStart.setHours(0,0,0,0)
+    const prevEnd   = new Date(prevStart); prevEnd.setHours(23,59,59,999)
+    const curr = rides.filter(r => { const t = new Date(r.startedAt).getTime(); return t >= dayStart.getTime() && t <= dayEnd.getTime() }).reduce((s, r) => s + r.distanceKm, 0)
+    const prev = rides.filter(r => { const t = new Date(r.startedAt).getTime(); return t >= prevStart.getTime() && t <= prevEnd.getTime() }).reduce((s, r) => s + r.distanceKm, 0)
+    return { label, curr: parseFloat(curr.toFixed(1)), prev: parseFloat(prev.toFixed(1)) }
+  })
+
+  const totalCurr = data.reduce((s, d) => s + d.curr, 0)
+  const totalPrev = data.reduce((s, d) => s + d.prev, 0)
+  const delta = totalPrev > 0 ? ((totalCurr - totalPrev) / totalPrev * 100).toFixed(0) : null
+
+  return (
+    <div className="bg-white dark:bg-slate-800 rounded-xl border dark:border-slate-700 shadow-sm p-5">
+      <div className="flex items-center justify-between mb-4">
+        <h2 className="font-semibold text-gray-700 dark:text-slate-200">Cette semaine vs semaine dernière</h2>
+        {delta !== null && (
+          <span className={`text-sm font-semibold px-2 py-0.5 rounded-full ${parseFloat(delta) >= 0 ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-400' : 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400'}`}>
+            {parseFloat(delta) >= 0 ? '+' : ''}{delta}%
+          </span>
+        )}
+      </div>
+      <div className="flex gap-6 text-sm mb-3">
+        <div><span className="inline-block w-2.5 h-2.5 rounded-sm bg-blue-500 mr-1.5" />Cette semaine <span className="font-bold text-gray-900 dark:text-white ml-1">{totalCurr.toFixed(0)} km</span></div>
+        <div><span className="inline-block w-2.5 h-2.5 rounded-sm bg-blue-200 dark:bg-blue-900 mr-1.5" />Semaine dernière <span className="font-bold text-gray-900 dark:text-white ml-1">{totalPrev.toFixed(0)} km</span></div>
+      </div>
+      <ResponsiveContainer width="100%" height={140}>
+        <BarChart data={data} barGap={2}>
+          <XAxis dataKey="label" tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+          <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+          <Tooltip formatter={(v: number) => [`${v} km`]} />
+          <Bar dataKey="prev" fill="#bfdbfe" radius={[3, 3, 0, 0]} name="Semaine dernière" />
+          <Bar dataKey="curr" fill="#3b82f6" radius={[3, 3, 0, 0]} name="Cette semaine" />
+        </BarChart>
+      </ResponsiveContainer>
     </div>
   )
 }
@@ -331,6 +382,9 @@ export default function DashboardPage() {
           )}
         </div>
       )}
+
+      {/* Comparaison semaine vs semaine */}
+      {allRides.length >= 1 && <WeekCompareWidget rides={allRides} />}
 
       {/* Widget forme */}
       {allRides.length >= 3 && (

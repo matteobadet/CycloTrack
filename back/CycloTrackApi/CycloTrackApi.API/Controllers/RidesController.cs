@@ -426,6 +426,21 @@ public class RidesController(IRideRepository rideRepo, IUserRepository userRepo,
         });
     }
 
+    // Public ride view — no auth required, used for sharing
+    [HttpGet("{id:guid}/public")]
+    [AllowAnonymous]
+    public async Task<ActionResult<object>> GetPublic(Guid id)
+    {
+        var ride = await rideRepo.GetByIdAsync(id);
+        if (ride is null) return NotFound();
+        var points = await rideRepo.GetPointsByRideIdAsync(id);
+        return Ok(new
+        {
+            ride = ToDto(ride),
+            points = points.Select(ToPointDto).ToList(),
+        });
+    }
+
     private static RideDto ToDto(Ride r) => new(
         r.Id, r.UserId, r.User?.Pseudo ?? string.Empty,
         r.StartedAt, r.EndedAt, r.DistanceKm, r.DurationSec,

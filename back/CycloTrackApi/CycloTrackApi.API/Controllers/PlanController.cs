@@ -175,6 +175,91 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
         return Ok(new { advice });
     }
 
+    // GET /plan/suggest — IA suggests next ride based on recent activity
+    [HttpGet("suggest")]
+    public async Task<IActionResult> Suggest()
+    {
+        var user = await userRepo.GetByIdAsync(UserId);
+        if (user is null) return NotFound();
+
+        var recentRides = await db.Rides
+            .Where(r => r.UserId == UserId && r.StartedAt >= DateTime.UtcNow.AddDays(-30))
+            .OrderByDescending(r => r.StartedAt)
+            .Take(10)
+            .Select(r => new { r.StartedAt, r.DistanceKm, r.ElevationGainM, r.DurationSec, r.AvgWatts, r.AvgBpm })
+            .ToListAsync();
+
+        var sb = new StringBuilder();
+        sb.AppendLine("Tu es un coach cycliste. Analyse les sorties récentes de ce cycliste et suggère LA prochaine sortie idéale.");
+        sb.AppendLine();
+        sb.AppendLine("RÈGLES : réponse en JSON uniquement, aucun texte avant ou après.");
+        sb.AppendLine("Format attendu :");
+        sb.AppendLine("{");
+        sb.AppendLine("  \"distanceKm\": <nombre entre 20 et 200>,");
+        sb.AppendLine("  \"elevationGainM\": <nombre entier>,");
+        sb.AppendLine("  \"durationEstMin\": <nombre entier>,");
+        sb.AppendLine("  \"type\": \"récupération\" | \"endurance\" | \"seuil\" | \"long\",");
+        sb.AppendLine("  \"intensity\": \"beginner\" | \"medium\" | \"hard\" | \"pro\",");
+        sb.AppendLine("  \"title\": \"<titre court de la sortie proposée>\",");
+        sb.AppendLine("  \"reasoning\": \"<1-2 phrases expliquant pourquoi cette sortie maintenant>\"");
+        sb.AppendLine("}");
+        sb.AppendLine();
+
+        if (user.Ftp.HasValue) sb.AppendLine($"FTP : {user.Ftp} W");
+        if (user.MaxHrBpm.HasValue) sb.AppendLine($"FC max : {user.MaxHrBpm} bpm");
+        var goalLabel = user.Goal switch { "weight_loss" => "perte de poids", "performance" => "performance", "endurance" => "endurance", _ => null };
+        if (goalLabel != null) sb.AppendLine($"Objectif : {goalLabel}");
+
+        if (recentRides.Count > 0)
+        {
+            sb.AppendLine($"\nSorties des 30 derniers jours ({recentRides.Count}) :");
+            var totalDist = recentRides.Sum(r => r.DistanceKm);
+            var totalElev = recentRides.Sum(r => r.ElevationGainM);
+            sb.AppendLine($"Total : {totalDist:F0} km · {totalElev:F0} m D+");
+            foreach (var r in recentRides)
+            {
+                var daysAgo = (int)(DateTime.UtcNow - r.StartedAt).TotalDays;
+                sb.AppendLine($"- Il y a {daysAgo}j : {r.DistanceKm:F0} km, +{r.ElevationGainM:F0} m, {r.DurationSec / 3600.0:F1}h{(r.AvgWatts.HasValue ? $", {r.AvgWatts:F0}W" : "")}");
+            }
+            var lastDays = (int)(DateTime.UtcNow - recentRides[0].StartedAt).TotalDays;
+            if (lastDays >= 5) sb.AppendLine($"⚠ Dernière sortie il y a {lastDays} jours — jambes fraîches, moment idéal pour une sortie plus intense.");
+            else if (lastDays == 0) sb.AppendLine("⚠ Sortie aujourd'hui — privilégier la récupération.");
+        }
+        else
+        {
+            sb.AppendLine("Aucune sortie enregistrée récemment. Suggère une sortie de reprise progressive.");
+        }
+
+        var client = httpClientFactory.CreateClient("Groq");
+        var groqReq = new
+        {
+            model = "llama-3.3-70b-versatile",
+            max_tokens = 400,
+            messages = new[] { new { role = "user", content = sb.ToString() } }
+        };
+        var response = await client.PostAsJsonAsync("https://api.groq.com/openai/v1/chat/completions", groqReq);
+        if (!response.IsSuccessStatusCode) return StatusCode(503, new { error = "Service IA indisponible." });
+
+        var json = await response.Content.ReadFromJsonAsync<JsonElement>();
+        var raw = json.GetProperty("choices")[0].GetProperty("message").GetProperty("content").GetString() ?? "{}";
+
+        // Extract JSON from response (Groq may add markdown code block)
+        var jsonStart = raw.IndexOf('{');
+        var jsonEnd = raw.LastIndexOf('}');
+        if (jsonStart < 0 || jsonEnd < 0) return StatusCode(503, new { error = "Réponse IA invalide." });
+        var cleanJson = raw[jsonStart..(jsonEnd + 1)];
+
+        try
+        {
+            var suggestion = JsonSerializer.Deserialize<JsonElement>(cleanJson);
+            return Ok(suggestion);
+        }
+        catch
+        {
+            return StatusCode(503, new { error = "Réponse IA invalide." });
+        }
+    }
+
     // POST /plan/save — save planned ride (with or without AI advice)
     [HttpPost("save")]
     public async Task<IActionResult> Save([FromBody] SavePlanRequest req)

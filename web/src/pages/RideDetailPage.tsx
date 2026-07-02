@@ -6,7 +6,8 @@ import 'leaflet/dist/leaflet.css'
 import { api } from '@/lib/axios'
 import { Ride, RidePoint } from '@/lib/types'
 import { formatDuration, formatDate } from '@/lib/utils'
-import { Brain, Loader2, ArrowLeft, Trophy, Share2, Check } from 'lucide-react'
+import { Brain, Loader2, ArrowLeft, Trophy, Share2, Check, Download } from 'lucide-react'
+import { exportRideToGpx, downloadGpx } from '@/lib/gpx'
 import PlanAiAdvice from '@/components/PlanAiAdvice'
 import RidePerformanceChart from '@/components/RidePerformanceChart'
 import HrZonesChart from '@/components/HrZonesChart'
@@ -55,10 +56,17 @@ export default function RideDetailPage() {
   const [copied, setCopied] = useState(false)
 
   function handleShare() {
-    navigator.clipboard.writeText(window.location.href).then(() => {
+    const publicUrl = `${window.location.origin}/public/rides/${id}`
+    navigator.clipboard.writeText(publicUrl).then(() => {
       setCopied(true)
       setTimeout(() => setCopied(false), 2000)
     })
+  }
+
+  function handleExportGpx() {
+    if (!data) return
+    const gpx = exportRideToGpx(formatDate(data.ride.startedAt), data.points)
+    downloadGpx(gpx, `sortie_${id?.slice(0, 8)}.gpx`)
   }
 
   const { mutate: analyze, isPending } = useMutation({
@@ -84,17 +92,27 @@ export default function RideDetailPage() {
           <h1 className="text-2xl font-bold mb-1 text-gray-900 dark:text-white">{formatDate(ride.startedAt)}</h1>
           <p className="text-gray-400 dark:text-slate-500 text-sm">{formatDuration(ride.durationSec)}</p>
         </div>
-        <button
-          onClick={handleShare}
-          className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors ${
-            copied
-              ? 'border-green-400 text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20'
-              : 'border-gray-300 dark:border-slate-600 text-gray-500 dark:text-slate-400 hover:border-blue-400 hover:text-blue-500'
-          }`}
-        >
-          {copied ? <Check size={14} /> : <Share2 size={14} />}
-          {copied ? 'Lien copié !' : 'Partager'}
-        </button>
+        <div className="flex items-center gap-2">
+          {data?.points && data.points.length > 1 && (
+            <button
+              onClick={handleExportGpx}
+              className="flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border border-gray-300 dark:border-slate-600 text-gray-500 dark:text-slate-400 hover:border-blue-400 hover:text-blue-500 transition-colors"
+            >
+              <Download size={14} /> GPX
+            </button>
+          )}
+          <button
+            onClick={handleShare}
+            className={`flex items-center gap-1.5 text-sm px-3 py-1.5 rounded-lg border transition-colors ${
+              copied
+                ? 'border-green-400 text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20'
+                : 'border-gray-300 dark:border-slate-600 text-gray-500 dark:text-slate-400 hover:border-blue-400 hover:text-blue-500'
+            }`}
+          >
+            {copied ? <Check size={14} /> : <Share2 size={14} />}
+            {copied ? 'Lien copié !' : 'Partager'}
+          </button>
+        </div>
       </div>
 
       {/* Carte */}

@@ -73,24 +73,35 @@ export default function PreRideScreen({ navigation, route: navRoute }: any) {
           conn.cadence === 'connected' && conn.cadenceDeviceName,
           conn.speed === 'connected'   && conn.speedDeviceName,
         ].filter(Boolean) as string[]
-        // dedupe device names
         const unique = [...new Set(connected)]
-        return unique.length > 0 ? (
-          <View style={s.connectedList}>
-            {unique.map(name => (
-              <View key={name} style={s.connectedChip}>
-                <Text style={s.connectedDot}>🟢</Text>
-                <Text style={s.connectedName}>{name}</Text>
+        const hasSensor = unique.length > 0
+
+        return (
+          <>
+            {!hasSensor && (
+              <View style={s.sensorWarning}>
+                <Text style={s.sensorWarningIcon}>⚠️</Text>
+                <Text style={s.sensorWarningText}>
+                  Aucun capteur connecté. La sortie sera enregistrée uniquement via le GPS du téléphone.
+                </Text>
               </View>
-            ))}
-          </View>
-        ) : (
-          <Text style={s.noSensorText}>Aucun capteur connecté</Text>
+            )}
+            {hasSensor && (
+              <View style={s.connectedList}>
+                {unique.map(name => (
+                  <View key={name} style={s.connectedChip}>
+                    <Text style={s.connectedDot}>🟢</Text>
+                    <Text style={s.connectedName}>{name}</Text>
+                  </View>
+                ))}
+              </View>
+            )}
+          </>
         )
       })()}
       <TouchableOpacity style={s.bleBtn} onPress={() => navigation.navigate('Sensors')}>
         <Text style={s.bleBtnText}>
-          {conn.hr === 'connected' || conn.power === 'connected' || conn.cadence === 'connected'
+          {conn.hr === 'connected' || conn.power === 'connected' || conn.cadence === 'connected' || conn.speed === 'connected'
             ? '⚙️ Gérer les capteurs' : '🔍 Connecter les capteurs'}
         </Text>
       </TouchableOpacity>
@@ -118,6 +129,9 @@ const styles = (t: Theme) => StyleSheet.create({
   connectedDot:  { fontSize: 14 },
   connectedName: { fontSize: 13, color: t.text, fontWeight: '500' },
   noSensorText:  { fontSize: 13, color: t.textMuted, marginBottom: 12 },
+  sensorWarning: { flexDirection: 'row', alignItems: 'flex-start', gap: 10, backgroundColor: 'rgba(234,179,8,0.12)', borderWidth: 1, borderColor: 'rgba(234,179,8,0.4)', borderRadius: 12, padding: 12, marginBottom: 12 },
+  sensorWarningIcon: { fontSize: 16, marginTop: 1 },
+  sensorWarningText: { flex: 1, fontSize: 13, color: '#92400e', lineHeight: 18 },
   bleBtn: { backgroundColor: t.inputBg, borderRadius: 12, padding: 14, alignItems: 'center', marginBottom: 8 },
   bleBtnText: { fontWeight: '600', color: t.text },
   bleStatus: { textAlign: 'center', color: t.textSub, fontSize: 13, marginBottom: 8 },

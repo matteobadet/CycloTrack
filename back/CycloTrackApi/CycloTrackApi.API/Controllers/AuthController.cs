@@ -104,6 +104,41 @@ public class AuthController(
         return NoContent();
     }
 
+    [HttpPost("forgot-password")]
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req)
+    {
+        var user = await userRepo.GetByEmailAsync(req.Email.ToLower());
+        // Always return 200 to avoid email enumeration
+        if (user is null) return Ok(new { message = "Si cet email existe, un code de réinitialisation a été envoyé." });
+
+        var code = Random.Shared.Next(100000, 999999).ToString();
+        user.PasswordResetToken = BCrypt.Net.BCrypt.HashPassword(code);
+        user.PasswordResetExpiry = DateTime.UtcNow.AddMinutes(15);
+        await userRepo.UpdateAsync(user);
+
+        // TODO: envoyer le code par email (SendGrid / SMTP)
+        // En dev, on retourne le code dans la réponse (à supprimer en prod)
+        return Ok(new { message = "Code envoyé.", devCode = code });
+    }
+
+    [HttpPost("reset-password")]
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest req)
+    {
+        var user = await userRepo.GetByEmailAsync(req.Email.ToLower());
+        if (user is null || user.PasswordResetToken is null || user.PasswordResetExpiry < DateTime.UtcNow)
+            return BadRequest(new { message = "Code invalide ou expiré." });
+
+        if (!BCrypt.Net.BCrypt.Verify(req.Code, user.PasswordResetToken))
+            return BadRequest(new { message = "Code invalide ou expiré." });
+
+        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+        user.PasswordResetToken = null;
+        user.PasswordResetExpiry = null;
+        await userRepo.UpdateAsync(user);
+
+        return Ok(new { message = "Mot de passe réinitialisé." });
+    }
+
     [HttpGet("me")]
     [Authorize]
     public async Task<ActionResult<UserDto>> Me()
