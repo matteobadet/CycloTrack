@@ -58,15 +58,22 @@ export default function ProfilePage() {
         { headers: { 'Accept-Language': 'fr' } }
       )
       const results = await r.json()
-      if (!results.length) throw new Error('Ville introuvable')
-      const { lat, lon, address } = results[0]
-      const city = address?.city ?? address?.town ?? address?.village ?? address?.county ?? citySearch
+      if (!results.length) throw new Error('Adresse introuvable')
+      const { lat, lon, address, display_name } = results[0]
+      // Build a concise label: house number + road + city + (state if different from city)
+      const road = address?.road ?? address?.pedestrian ?? address?.footway ?? ''
+      const houseNumber = address?.house_number ?? ''
+      const city = address?.city ?? address?.town ?? address?.village ?? address?.county ?? ''
       const state = address?.state ?? ''
-      const cityLabel = city ? (state ? `${city}, ${state}` : city) : citySearch
-      setForm(f => ({ ...f, homeLat: parseFloat(lat), homeLng: parseFloat(lon), homeCity: cityLabel }))
+      let locationLabel = ''
+      if (houseNumber && road) locationLabel = `${houseNumber} ${road}, ${city}`
+      else if (road) locationLabel = `${road}, ${city}`
+      else if (city) locationLabel = state && state !== city ? `${city}, ${state}` : city
+      else locationLabel = display_name?.split(',').slice(0, 3).join(',').trim() ?? citySearch
+      setForm(f => ({ ...f, homeLat: parseFloat(lat), homeLng: parseFloat(lon), homeCity: locationLabel }))
       setCitySearch('')
     } catch {
-      setLocError('Ville introuvable. Vérifie l\'orthographe et réessaie.')
+      setLocError('Adresse introuvable. Essaie avec plus de détails ou vérifie l\'orthographe.')
     } finally {
       setLocLoading(false)
     }
@@ -113,7 +120,7 @@ export default function ProfilePage() {
       <div className="bg-white dark:bg-slate-800 rounded-xl border dark:border-slate-700 shadow-sm p-6 mb-5">
         <h2 className="font-semibold text-gray-900 dark:text-white mb-1">Zone de départ</h2>
         <p className="text-xs text-gray-400 dark:text-slate-500 mb-4">
-          Utilisée par le coach IA pour proposer des sorties adaptées à ton terrain local.
+          Adresse ou ville de départ — utilisée par le coach IA pour proposer des sorties adaptées à ton terrain local.
         </p>
         {form.homeCity && (
           <div className="flex items-center gap-2 mb-3 px-3 py-2 bg-green-50 dark:bg-green-900/20 border border-green-200 dark:border-green-700 rounded-lg">
@@ -130,7 +137,7 @@ export default function ProfilePage() {
         <div className="flex gap-2">
           <input
             type="text"
-            placeholder="Rechercher une ville (ex: Lyon, Grenoble...)"
+            placeholder="Adresse ou ville (ex: 12 rue de la Paix Lyon, Grenoble...)"
             value={citySearch}
             onChange={e => setCitySearch(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && searchCity()}
