@@ -51,25 +51,18 @@ export default function ProfilePage() {
     setLocLoading(true)
     setLocError(null)
     try {
-      // Try GPS first
-      let lat: number | null = null
-      let lng: number | null = null
-      if (navigator.geolocation) {
-        try {
-          const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-            navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 5000 })
-          )
-          lat = pos.coords.latitude
-          lng = pos.coords.longitude
-        } catch {}
+      if (!navigator.geolocation) throw new Error('non-dispo')
+      let lat: number
+      let lng: number
+      try {
+        const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+          navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 8000 })
+        )
+        lat = pos.coords.latitude
+        lng = pos.coords.longitude
+      } catch {
+        throw new Error('refusé')
       }
-      // IP fallback
-      if (lat === null) {
-        const r = await fetch('https://ipapi.co/json/')
-        const d = await r.json()
-        if (d.latitude && d.longitude) { lat = d.latitude; lng = d.longitude }
-      }
-      if (lat === null || lng === null) throw new Error('Position introuvable')
 
       // Reverse geocode
       const geoResp = await fetch(
@@ -83,8 +76,11 @@ export default function ProfilePage() {
       const cityLabel = city ? (state ? `${city}, ${state}` : city) : state
 
       setForm(f => ({ ...f, homeLat: lat, homeLng: lng, homeCity: cityLabel }))
-    } catch {
-      setLocError('Impossible de détecter la position. Saisissez votre ville manuellement.')
+    } catch (e: any) {
+      const msg = e?.message === 'refusé'
+        ? 'Géolocalisation refusée. Autorise-la dans les paramètres du navigateur ou saisis ta ville manuellement.'
+        : 'Géolocalisation indisponible. Saisis ta ville manuellement.'
+      setLocError(msg)
     } finally {
       setLocLoading(false)
     }

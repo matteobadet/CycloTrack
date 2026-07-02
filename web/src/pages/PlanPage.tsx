@@ -118,23 +118,11 @@ export default function PlanPage() {
 
   const [userPos, setUserPos] = useState<[number, number] | null>(null)
   useEffect(() => {
-    const getPos = async () => {
-      if (navigator.geolocation) {
-        try {
-          const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
-            navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 })
-          )
-          setUserPos([pos.coords.latitude, pos.coords.longitude])
-          return
-        } catch {}
-      }
-      try {
-        const r = await fetch('https://ipapi.co/json/')
-        const d = await r.json()
-        if (d.latitude && d.longitude) setUserPos([d.latitude, d.longitude])
-      } catch {}
-    }
-    getPos()
+    if (!navigator.geolocation) return
+    navigator.geolocation.getCurrentPosition(
+      p => setUserPos([p.coords.latitude, p.coords.longitude]),
+      () => {} // refusé → carte reste sur la France
+    )
   }, [])
 
   const [url, setUrl] = useState('')
