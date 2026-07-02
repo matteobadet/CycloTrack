@@ -178,7 +178,7 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
 
     // GET /plan/suggest — IA suggests next ride based on recent activity
     [HttpGet("suggest")]
-    public async Task<IActionResult> Suggest([FromQuery] double? lat, [FromQuery] double? lng, [FromQuery] int? durationMin)
+    public async Task<IActionResult> Suggest([FromQuery] double? lat, [FromQuery] double? lng, [FromQuery] int? durationMin, [FromQuery] string? difficulty)
     {
         var user = await userRepo.GetByIdAsync(UserId);
         if (user is null) return NotFound();
@@ -242,6 +242,17 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
             var durationLabel = m == 0 ? $"{h}h" : $"{h}h{m:D2}";
             sb.AppendLine($"Durée souhaitée par l'utilisateur : environ {durationLabel} ({durationMin} minutes). Adapte la distance et le dénivelé en conséquence. Le champ durationEstMin de ta réponse DOIT être proche de {durationMin}.");
         }
+
+        var difficultyLabel = difficulty switch
+        {
+            "beginner" => "Débutant (sorties douces, peu de dénivelé, allure confortable)",
+            "medium"   => "Médium (cycliste régulier, dénivelé modéré, rythme soutenu)",
+            "hard"     => "Difficile (cycliste confirmé, dénivelé significatif, effort intense)",
+            "pro"      => "Pro (athlète entraîné, longues sorties avec cols, effort maximal)",
+            _          => null
+        };
+        if (difficultyLabel != null)
+            sb.AppendLine($"Niveau de difficulté souhaité : {difficultyLabel}. Le champ intensity de ta réponse DOIT correspondre à \"{difficulty ?? "medium"}\".");
 
         if (user.Ftp.HasValue) sb.AppendLine($"FTP : {user.Ftp} W");
         if (user.MaxHrBpm.HasValue) sb.AppendLine($"FC max : {user.MaxHrBpm} bpm");

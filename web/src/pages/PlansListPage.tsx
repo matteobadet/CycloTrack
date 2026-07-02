@@ -54,17 +54,26 @@ const DURATION_OPTIONS = [
   { value: 300, label: '5h+' },
 ]
 
+const DIFFICULTY_OPTIONS = [
+  { value: 'beginner', label: '🟢 Débutant' },
+  { value: 'medium',   label: '🔵 Médium' },
+  { value: 'hard',     label: '🟠 Difficile' },
+  { value: 'pro',      label: '🔴 Pro' },
+]
+
 function AiSuggestionCard({ onCreatePlan }: { onCreatePlan: (s: AiSuggestion) => void }) {
   const user = useAuthStore(s => s.user)
   const hasLocation = !!(user?.homeLat && user?.homeLng)
   const [durationMin, setDurationMin] = useState<number>(120)
+  const [difficulty, setDifficulty] = useState<string>('medium')
 
   const { data, isLoading, refetch } = useQuery<AiSuggestion>({
-    queryKey: ['plan-suggest', user?.homeLat, user?.homeLng, durationMin],
+    queryKey: ['plan-suggest', user?.homeLat, user?.homeLng, durationMin, difficulty],
     queryFn: () => {
       const p = new URLSearchParams()
       if (hasLocation) { p.set('lat', String(user!.homeLat)); p.set('lng', String(user!.homeLng)) }
       p.set('durationMin', String(durationMin))
+      p.set('difficulty', difficulty)
       return api.get(`/plan/suggest?${p}`).then(r => r.data)
     },
     staleTime: 1000 * 60 * 5,
@@ -96,13 +105,24 @@ function AiSuggestionCard({ onCreatePlan }: { onCreatePlan: (s: AiSuggestion) =>
       <div className="flex items-center gap-2 mb-3 flex-wrap">
         <Brain size={16} className="text-purple-600 dark:text-purple-400" />
         <span className="text-sm font-semibold text-purple-800 dark:text-purple-300">Suggestion du coach IA</span>
-        <div className="ml-auto flex items-center gap-2">
+        <div className="ml-auto flex items-center gap-2 flex-wrap justify-end">
           <div className="flex rounded-lg overflow-hidden border border-purple-200 dark:border-purple-700 text-xs">
             {DURATION_OPTIONS.map(opt => (
               <button
                 key={opt.value}
                 onClick={() => setDurationMin(opt.value)}
                 className={`px-2.5 py-1 transition-colors ${durationMin === opt.value ? 'bg-purple-600 text-white' : 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/30'}`}
+              >
+                {opt.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex rounded-lg overflow-hidden border border-purple-200 dark:border-purple-700 text-xs">
+            {DIFFICULTY_OPTIONS.map(opt => (
+              <button
+                key={opt.value}
+                onClick={() => setDifficulty(opt.value)}
+                className={`px-2.5 py-1 transition-colors ${difficulty === opt.value ? 'bg-purple-600 text-white' : 'text-purple-600 dark:text-purple-400 hover:bg-purple-50 dark:hover:bg-purple-900/30'}`}
               >
                 {opt.label}
               </button>
