@@ -158,8 +158,6 @@ public class RidesController(IRideRepository rideRepo, IUserRepository userRepo,
     {
         var ride = await rideRepo.GetByIdAsync(id);
         if (ride is null || ride.UserId != UserId) return NotFound();
-        if (!string.IsNullOrEmpty(ride.AiAnalysis))
-            return Ok(new { analysis = ride.AiAnalysis });
 
         var user = await userRepo.GetByIdAsync(UserId);
         if (user is null) return NotFound();
