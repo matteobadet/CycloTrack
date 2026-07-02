@@ -1,4 +1,5 @@
 import { useState, useRef, useEffect } from 'react'
+import { useLocation } from 'react-router-dom'
 import { MapContainer, TileLayer, Marker, Polyline, Popup, useMapEvents, useMap } from 'react-leaflet'
 import GradientPolyline, { GradientLegend } from '@/components/GradientPolyline'
 import ColStats, { ClimbSegment, detectCols } from '@/components/ColStats'
@@ -107,13 +108,33 @@ function MapClickHandler({ editMode, poiMode, onMapClick, onPoiClick }: { editMo
 // Draggable marker icons
 const startIcon = new L.Icon({ iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png', iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png', shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png', iconSize: [25, 41], iconAnchor: [12, 41] })
 
+interface SuggestionState {
+  title?: string
+  waypoints?: [number, number][]
+}
+
 export default function PlanPage() {
+  const locationState = useLocation().state as { suggestion?: SuggestionState } | null
+
   const [userPos, setUserPos] = useState<[number, number] | null>(null)
   useEffect(() => {
-    navigator.geolocation.getCurrentPosition(
-      p => setUserPos([p.coords.latitude, p.coords.longitude]),
-      () => {} // ignore denial, keep default center
-    )
+    const getPos = async () => {
+      if (navigator.geolocation) {
+        try {
+          const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+            navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 })
+          )
+          setUserPos([pos.coords.latitude, pos.coords.longitude])
+          return
+        } catch {}
+      }
+      try {
+        const r = await fetch('https://ipapi.co/json/')
+        const d = await r.json()
+        if (d.latitude && d.longitude) setUserPos([d.latitude, d.longitude])
+      } catch {}
+    }
+    getPos()
   }, [])
 
   const [url, setUrl] = useState('')
@@ -140,6 +161,21 @@ export default function PlanPage() {
   const [pendingPoiLabel, setPendingPoiLabel] = useState('')
   const gpxInputRef = useRef<HTMLInputElement>(null)
   const [hoveredClimb, setHoveredClimb] = useState<ClimbSegment | null>(null)
+
+  // Auto-load route from AI suggestion
+  useEffect(() => {
+    const s = locationState?.suggestion
+    if (!s) return
+    if (s.title) setTitle(s.title)
+    if (s.waypoints && s.waypoints.length >= 2) {
+      setWaypoints(s.waypoints)
+      setLoading(true)
+      computeRoute(s.waypoints)
+        .then(r => { setRoute(r); setWaypoints(s.waypoints!) })
+        .catch(e => setError(e.message ?? 'Erreur lors du calcul de l\'itinéraire.'))
+        .finally(() => setLoading(false))
+    }
+  }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const highlightedCoords = hoveredClimb && route && route.elevProfile.length > 1 ? (() => {
     const totalKm = route.elevProfile[route.elevProfile.length - 1].dist

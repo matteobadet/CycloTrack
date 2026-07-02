@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { api } from '@/lib/axios'
@@ -24,6 +24,24 @@ interface AiSuggestion {
   intensity: 'beginner' | 'medium' | 'hard' | 'pro'
   title: string
   reasoning: string
+  waypoints?: [number, number][]
+}
+
+async function getApproxLocation(): Promise<[number, number] | null> {
+  if (navigator.geolocation) {
+    try {
+      const pos = await new Promise<GeolocationPosition>((resolve, reject) =>
+        navigator.geolocation.getCurrentPosition(resolve, reject, { timeout: 4000 })
+      )
+      return [pos.coords.latitude, pos.coords.longitude]
+    } catch {}
+  }
+  try {
+    const r = await fetch('https://ipapi.co/json/')
+    const d = await r.json()
+    if (d.latitude && d.longitude) return [d.latitude, d.longitude]
+  } catch {}
+  return null
 }
 
 function DaysUntil({ date }: { date: string }) {
@@ -44,15 +62,7 @@ const INTENSITY_LABEL: Record<string, string> = {
 
 function AiSuggestionCard({ onCreatePlan }: { onCreatePlan: (s: AiSuggestion) => void }) {
   const [userPos, setUserPos] = useState<[number, number] | null>(null)
-  const posRequested = useRef(false)
-  useEffect(() => {
-    if (posRequested.current) return
-    posRequested.current = true
-    navigator.geolocation.getCurrentPosition(
-      p => setUserPos([p.coords.latitude, p.coords.longitude]),
-      () => {}
-    )
-  }, [])
+  useEffect(() => { getApproxLocation().then(p => p && setUserPos(p)) }, [])
 
   const { data, isLoading, refetch } = useQuery<AiSuggestion>({
     queryKey: ['plan-suggest', userPos],
@@ -143,8 +153,7 @@ export default function PlansListPage() {
   }
 
   function handleCreateFromSuggestion(s: AiSuggestion) {
-    // Navigate to plan page — we could pre-fill but for now just go to /plan
-    navigate('/plan')
+    navigate('/plan', { state: { suggestion: s } })
   }
 
   useEffect(() => { load() }, [])

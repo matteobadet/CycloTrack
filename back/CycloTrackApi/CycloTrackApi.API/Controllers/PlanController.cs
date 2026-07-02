@@ -2,6 +2,7 @@ using System.Net.Http.Json;
 using System.Security.Claims;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using CycloTrackApi.Core.Entities;
 using CycloTrackApi.Core.Interfaces;
 using CycloTrackApi.Infrastructure.Data;
@@ -276,8 +277,35 @@ public class PlanController(IUserRepository userRepo, IHttpClientFactory httpCli
 
         try
         {
-            var suggestion = JsonSerializer.Deserialize<JsonElement>(cleanJson);
-            return Ok(suggestion);
+            var node = JsonNode.Parse(cleanJson)!.AsObject();
+
+            // If user location is known, compute a triangle circuit of ≈ distanceKm
+            if (lat.HasValue && lng.HasValue && node["distanceKm"] is JsonNode distNode)
+            {
+                double distKm = distNode.GetValue<double>();
+                double legKm = distKm / 3.0;
+                double R = 6371.0;
+                double latRad = lat.Value * Math.PI / 180.0;
+                double lngRad = lng.Value * Math.PI / 180.0;
+
+                double[] bearings = [0.0, 120.0, 240.0];
+                var wpts = new JsonArray();
+                // Start point
+                wpts.Add(new JsonArray { JsonValue.Create(lat.Value), JsonValue.Create(lng.Value) });
+                foreach (var bearing in bearings)
+                {
+                    double bear = bearing * Math.PI / 180.0;
+                    double d = legKm / R;
+                    double lat2 = Math.Asin(Math.Sin(latRad) * Math.Cos(d) + Math.Cos(latRad) * Math.Sin(d) * Math.Cos(bear));
+                    double lng2 = lngRad + Math.Atan2(Math.Sin(bear) * Math.Sin(d) * Math.Cos(latRad), Math.Cos(d) - Math.Sin(latRad) * Math.Sin(lat2));
+                    wpts.Add(new JsonArray { JsonValue.Create(lat2 * 180.0 / Math.PI), JsonValue.Create(lng2 * 180.0 / Math.PI) });
+                }
+                // Close circuit back to start
+                wpts.Add(new JsonArray { JsonValue.Create(lat.Value), JsonValue.Create(lng.Value) });
+                node["waypoints"] = wpts;
+            }
+
+            return Ok(node);
         }
         catch
         {
