@@ -90,7 +90,24 @@ export default function AiCoachAnalysis({ analysis }: Props) {
   const hasAnySection = SECTIONS.some(s => parsed[s.key]?.length)
 
   if (!hasAnySection) {
-    // Fallback: render as plain text if parsing fails
+    // New format: flat bullet list — parse lines starting with * or - into styled bullets
+    const lines = analysis.split('\n').map(l => l.trim()).filter(Boolean)
+    const bullets = lines.map(l => l.replace(/^[-*•]\s*/, '').replace(/\*\*([^*]+)\*\*/g, '$1'))
+    const isBulletList = lines.some(l => /^[-*•]/.test(l))
+
+    if (isBulletList) {
+      return (
+        <ul className="space-y-2.5">
+          {bullets.map((item, i) => (
+            <li key={i} className="flex items-start gap-2.5 text-sm text-gray-700 dark:text-slate-300">
+              <span className="mt-1.5 w-1.5 h-1.5 rounded-full flex-shrink-0 bg-purple-400" />
+              {item}
+            </li>
+          ))}
+        </ul>
+      )
+    }
+
     return (
       <p className="text-sm text-gray-600 dark:text-slate-300 whitespace-pre-line leading-relaxed">
         {analysis}
