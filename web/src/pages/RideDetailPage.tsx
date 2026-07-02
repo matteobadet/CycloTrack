@@ -236,16 +236,18 @@ export default function RideDetailPage() {
             <Brain size={18} className="text-purple-600 dark:text-purple-400" />
             Analyse coach IA
           </div>
-          {!ride.aiAnalysis && (
-            <button
-              onClick={() => analyze()}
-              disabled={isPending}
-              className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50"
-            >
-              {isPending && <Loader2 size={14} className="animate-spin" />}
-              {isPending ? 'Analyse en cours...' : 'Obtenir le bilan coach'}
-            </button>
-          )}
+          <button
+            onClick={() => analyze()}
+            disabled={isPending}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 ${
+              ride.aiAnalysis
+                ? 'text-purple-500 dark:text-purple-400 hover:underline'
+                : 'bg-purple-600 text-white hover:bg-purple-700'
+            }`}
+          >
+            {isPending && <Loader2 size={14} className="animate-spin" />}
+            {isPending ? 'Analyse en cours...' : ride.aiAnalysis ? 'Régénérer' : 'Obtenir le bilan coach'}
+          </button>
         </div>
         {ride.aiAnalysis ? (
           <AiCoachAnalysis analysis={ride.aiAnalysis} />

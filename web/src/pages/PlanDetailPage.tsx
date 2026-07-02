@@ -9,6 +9,16 @@ import GradientPolyline, { GradientLegend } from '@/components/GradientPolyline'
 import ColStats, { ClimbSegment, detectCols } from '@/components/ColStats'
 import { Loader2, ArrowLeft, CheckCircle2, Calendar, Brain, Pencil, Copy, X, Check, MapPin, Trash2, Edit2 } from 'lucide-react'
 import PlanAiAdvice from '@/components/PlanAiAdvice'
+import { AreaChart, Area, XAxis, YAxis, Tooltip, ResponsiveContainer } from 'recharts'
+import WeatherForecast from '@/components/WeatherForecast'
+
+type Difficulty = 'beginner' | 'medium' | 'hard' | 'pro'
+const DIFFICULTIES: { value: Difficulty; label: string; emoji: string; color: string }[] = [
+  { value: 'beginner', label: 'Débutant',  emoji: '🟢', color: 'border-green-400 bg-green-50 dark:bg-green-900/20 text-green-800 dark:text-green-300' },
+  { value: 'medium',   label: 'Médium',    emoji: '🔵', color: 'border-blue-400 bg-blue-50 dark:bg-blue-900/20 text-blue-800 dark:text-blue-300' },
+  { value: 'hard',     label: 'Difficile', emoji: '🟠', color: 'border-orange-400 bg-orange-50 dark:bg-orange-900/20 text-orange-800 dark:text-orange-300' },
+  { value: 'pro',      label: 'Pro',       emoji: '🔴', color: 'border-red-400 bg-red-50 dark:bg-red-900/20 text-red-800 dark:text-red-300' },
+]
 
 delete (L.Icon.Default.prototype as any)._getIconUrl
 L.Icon.Default.mergeOptions({ iconRetinaUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon-2x.png', iconUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-icon.png', shadowUrl: 'https://unpkg.com/leaflet@1.9.4/dist/images/marker-shadow.png' })
@@ -28,6 +38,9 @@ interface PlanDetail {
   aiAdvice: string | null
   googleMapsUrl: string | null
   elevationJson: string | null
+  difficulty: Difficulty | null
+  routeStepsJson: string | null
+  poisJson: string | null
 }
 
 function toDatetimeLocal(iso: string | null): string {
@@ -297,6 +310,14 @@ export default function PlanDetailPage() {
                   {new Date(plan.plannedAt).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 </div>
               )}
+              {plan.difficulty && (() => {
+                const d = DIFFICULTIES.find(x => x.value === plan.difficulty)
+                return d ? (
+                  <span className={`inline-flex items-center gap-1 mt-2 px-3 py-1 rounded-full text-xs font-medium border ${d.color}`}>
+                    {d.emoji} {d.label}
+                  </span>
+                ) : null
+              })()}
             </>
           )}
         </div>
@@ -349,6 +370,27 @@ export default function PlanDetailPage() {
         ))}
       </div>
 
+      {/* Elevation profile */}
+      {elevProfile.length > 1 && (
+        <div className="bg-white dark:bg-slate-800 rounded-xl border dark:border-slate-700 p-5 mb-6">
+          <h2 className="font-semibold mb-3 text-gray-700 dark:text-slate-200">Profil altimétrique</h2>
+          <ResponsiveContainer width="100%" height={150}>
+            <AreaChart data={elevProfile}>
+              <defs>
+                <linearGradient id="gDetail" x1="0" y1="0" x2="0" y2="1">
+                  <stop offset="5%" stopColor="#f97316" stopOpacity={0.4} />
+                  <stop offset="95%" stopColor="#f97316" stopOpacity={0} />
+                </linearGradient>
+              </defs>
+              <XAxis dataKey="dist" tick={{ fontSize: 11 }} tickLine={false} tickFormatter={v => `${v}km`} />
+              <YAxis tick={{ fontSize: 11 }} tickLine={false} axisLine={false} />
+              <Tooltip formatter={(v: number) => [`${v} m`, 'Altitude']} labelFormatter={l => `${l} km`} />
+              <Area type="monotone" dataKey="alt" stroke="#f97316" fill="url(#gDetail)" strokeWidth={2} dot={false} connectNulls />
+            </AreaChart>
+          </ResponsiveContainer>
+        </div>
+      )}
+
       {/* Map */}
       {(coords.length > 0 || editing) && (
         <div className="mb-6">
@@ -396,6 +438,17 @@ export default function PlanDetailPage() {
           {/* Col stats */}
           {elevProfile.length > 1 && <ColStats elevProfile={elevProfile} onClimbHover={setHoveredClimb} />}
 
+          {/* Météo prévue */}
+          {plan.plannedAt && coords.length > 0 && (
+            <div className="mt-4">
+              <WeatherForecast
+                lat={coords[0][0]}
+                lng={coords[0][1]}
+                plannedAt={new Date(plan.plannedAt).toISOString()}
+              />
+            </div>
+          )}
+
           {/* Waypoint editor panel */}
           {editing && mapEditMode && (
             <div className="mt-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-700 rounded-xl p-4 text-sm">
@@ -429,33 +482,33 @@ export default function PlanDetailPage() {
       )}
 
       {/* AI advice */}
-      {(plan.aiAdvice || (!plan.isCompleted && editing)) && (
-        <div className="bg-white dark:bg-slate-800 rounded-xl border dark:border-slate-700 p-5">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-              <Brain size={16} className="text-purple-500" /> Conseils du coach IA
-            </h2>
-            {editing && !plan.isCompleted && (
-              <button
-                onClick={handleGenerateAi}
-                disabled={generatingAi}
-                className="flex items-center gap-2 bg-purple-600 text-white px-4 py-2 rounded-lg text-sm font-medium hover:bg-purple-700 disabled:opacity-50"
-              >
-                {generatingAi ? <Loader2 size={14} className="animate-spin" /> : <Brain size={14} />}
-                {generatingAi ? 'Analyse en cours...' : plan.aiAdvice ? 'Régénérer' : 'Générer les conseils'}
-              </button>
-            )}
-          </div>
-          {aiError && <p className="text-sm text-red-500 mb-3">{aiError}</p>}
-          {plan.aiAdvice ? (
-            <PlanAiAdvice advice={plan.aiAdvice} />
-          ) : editing && !generatingAi && (
-            <p className="text-sm text-gray-400 dark:text-slate-500">
-              Cliquez sur "Générer les conseils" pour recevoir un plan personnalisé basé sur votre profil, la météo et le profil altimétrique.
-            </p>
-          )}
+      <div className="bg-white dark:bg-slate-800 rounded-xl border dark:border-slate-700 p-5">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
+            <Brain size={16} className="text-purple-500" /> Conseils du coach IA
+          </h2>
+          <button
+            onClick={handleGenerateAi}
+            disabled={generatingAi}
+            className={`flex items-center gap-2 px-4 py-2 rounded-lg text-sm font-medium disabled:opacity-50 ${
+              plan.aiAdvice
+                ? 'text-purple-500 dark:text-purple-400 hover:underline'
+                : 'bg-purple-600 text-white hover:bg-purple-700'
+            }`}
+          >
+            {generatingAi ? <Loader2 size={14} className="animate-spin" /> : <Brain size={14} />}
+            {generatingAi ? 'Analyse en cours...' : plan.aiAdvice ? 'Régénérer' : 'Générer les conseils'}
+          </button>
         </div>
-      )}
+        {aiError && <p className="text-sm text-red-500 mb-3">{aiError}</p>}
+        {plan.aiAdvice ? (
+          <PlanAiAdvice advice={plan.aiAdvice} />
+        ) : !generatingAi && (
+          <p className="text-sm text-gray-400 dark:text-slate-500">
+            Génère un plan personnalisé basé sur ton profil, la météo et le profil altimétrique.
+          </p>
+        )}
+      </div>
     </div>
   )
 }
