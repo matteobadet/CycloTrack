@@ -133,16 +133,29 @@ public class AiService(IHttpClientFactory httpClientFactory) : IAiService
 
         // --- Consignes finales ---
         sb.AppendLine();
-        if (!hasWatts && !hasBpm)
-            sb.AppendLine("Données capteurs absentes : base l'analyse uniquement sur la vitesse, le dénivelé et la durée. Sois honnête sur les limites de l'analyse.");
+        sb.AppendLine("## Structure de ta réponse (OBLIGATOIRE)");
+        sb.AppendLine("Réponds TOUJOURS avec exactement ces 3 sections numérotées, même si les données sont limitées :");
+        sb.AppendLine();
+        sb.AppendLine("### 1. Ce que tu as bien fait");
+        sb.AppendLine("2-3 bullets max. Uniquement ce qui ressort vraiment des données. Ton direct, s'adresse au cycliste (\"tu\").");
+        sb.AppendLine();
+        sb.AppendLine("### 2. Points à travailler");
+        sb.AppendLine("2-3 bullets max. Concrets et actionnables, pas de généralités. Si peu de données, dis-le honnêtement en 1 bullet.");
+        sb.AppendLine();
+        sb.AppendLine("### 3. Pour la prochaine sortie");
 
         if (isLongRide || isHighIntensity)
-            sb.AppendLine("La sortie est longue ou intense : un conseil de récupération ou nutrition post-effort ciblé est bienvenu (1 bullet, chiffres précis si pertinents).");
+            sb.AppendLine("1-2 bullets : récupération/nutrition ciblée (quantités réelles basées sur la durée) + 1 objectif concret.");
+        else
+            sb.AppendLine("1-2 bullets : 1 objectif concret pour progresser (distance, intensité, capteurs à ajouter…).");
+
+        if (!hasWatts && !hasBpm)
+            sb.AppendLine("Note : sans capteurs FC/puissance, l'analyse se base sur vitesse et dénivelé — précise-le sobrement dans la section 2.");
 
         if (goalLabel == "weight_loss")
-            sb.AppendLine($"Objectif perte de poids : mentionne le bilan calorique ({ride.CaloriesBurned:F0} kcal) et si le niveau d'effort était adapté.");
+            sb.AppendLine($"Objectif perte de poids : intègre le bilan calorique réel ({ride.CaloriesBurned:F0} kcal) dans la section pertinente.");
         else if (goalLabel == "performance" && hasFtp)
-            sb.AppendLine("Objectif performance : commente l'intensité relative au FTP et la progression potentielle.");
+            sb.AppendLine("Objectif performance : cite l'intensité relative au FTP et une piste de progression chiffrée.");
 
         return sb.ToString();
     }

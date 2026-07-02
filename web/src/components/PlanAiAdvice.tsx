@@ -1,4 +1,4 @@
-import { CheckCircle2, TrendingUp, Utensils, Activity, Map, Heart } from 'lucide-react'
+import { CheckCircle2, TrendingUp, Utensils, Activity, Map, Heart, ThumbsUp, Wrench, Target, Zap } from 'lucide-react'
 
 interface Section {
   title: string
@@ -57,13 +57,50 @@ const SECTION_DEFS = [
     titleColor: 'text-emerald-800 dark:text-emerald-300',
   },
   {
-    keys: ['récupération'],
-    title: 'Récupération',
+    keys: ['récupération', 'ravitaillement'],
+    title: 'Récupération & ravitaillement',
     icon: <Utensils size={16} />,
     bg: 'bg-amber-50 dark:bg-amber-900/20',
     border: 'border-amber-200 dark:border-amber-700',
     iconColor: 'text-amber-500',
     titleColor: 'text-amber-800 dark:text-amber-300',
+  },
+  // ── Sections analyse de sortie ──
+  {
+    keys: ['ce que tu as bien fait', 'points positifs', 'positifs', 'bien fait', 'réussi'],
+    title: 'Ce que tu as bien fait',
+    icon: <ThumbsUp size={16} />,
+    bg: 'bg-emerald-50 dark:bg-emerald-900/20',
+    border: 'border-emerald-200 dark:border-emerald-700',
+    iconColor: 'text-emerald-500',
+    titleColor: 'text-emerald-800 dark:text-emerald-300',
+  },
+  {
+    keys: ['points à travailler', 'à améliorer', 'améliorer', 'travailler', 'axes de progression'],
+    title: 'Points à travailler',
+    icon: <Wrench size={16} />,
+    bg: 'bg-orange-50 dark:bg-orange-900/20',
+    border: 'border-orange-200 dark:border-orange-700',
+    iconColor: 'text-orange-500',
+    titleColor: 'text-orange-800 dark:text-orange-300',
+  },
+  {
+    keys: ['pour la prochaine', 'prochaine sortie', 'conseils', 'next'],
+    title: 'Pour la prochaine sortie',
+    icon: <Target size={16} />,
+    bg: 'bg-blue-50 dark:bg-blue-900/20',
+    border: 'border-blue-200 dark:border-blue-700',
+    iconColor: 'text-blue-500',
+    titleColor: 'text-blue-800 dark:text-blue-300',
+  },
+  {
+    keys: ['effort', 'intensité', 'puissance', 'données'],
+    title: 'Analyse de l\'effort',
+    icon: <Zap size={16} />,
+    bg: 'bg-purple-50 dark:bg-purple-900/20',
+    border: 'border-purple-200 dark:border-purple-700',
+    iconColor: 'text-purple-500',
+    titleColor: 'text-purple-800 dark:text-purple-300',
   },
 ]
 
