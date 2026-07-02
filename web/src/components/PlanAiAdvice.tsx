@@ -210,6 +210,24 @@ export default function PlanAiAdvice({ advice }: { advice: string }) {
   const sections = parseAdvice(advice)
 
   if (sections.length === 0) {
+    // Flat bullet list fallback (e.g. ride analysis with no section headers)
+    const lines = advice.split('\n').map(l => l.trim()).filter(Boolean)
+    const hasBullets = lines.some(l => /^[-*•]/.test(l))
+    if (hasBullets) {
+      return (
+        <div className="space-y-2">
+          {lines.map((line, i) => {
+            const text = line.replace(/^[-*•]\s*/, '')
+            return (
+              <div key={i} className="flex gap-2.5 text-sm leading-relaxed text-gray-700 dark:text-slate-300">
+                <span className="mt-1.5 w-1.5 h-1.5 rounded-full bg-purple-400 flex-shrink-0" />
+                <span dangerouslySetInnerHTML={{ __html: renderInline(text) }} />
+              </div>
+            )
+          })}
+        </div>
+      )
+    }
     return (
       <p className="text-sm text-gray-600 dark:text-slate-400 whitespace-pre-wrap">{advice}</p>
     )

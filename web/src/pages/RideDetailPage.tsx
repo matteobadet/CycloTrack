@@ -7,7 +7,7 @@ import { api } from '@/lib/axios'
 import { Ride, RidePoint } from '@/lib/types'
 import { formatDuration, formatDate } from '@/lib/utils'
 import { Brain, Loader2, ArrowLeft, Trophy, Share2, Check } from 'lucide-react'
-import AiCoachAnalysis from '@/components/AiCoachAnalysis'
+import PlanAiAdvice from '@/components/PlanAiAdvice'
 import RidePerformanceChart from '@/components/RidePerformanceChart'
 import HrZonesChart from '@/components/HrZonesChart'
 import { useAuthStore } from '@/stores/authStore'
@@ -250,7 +250,7 @@ export default function RideDetailPage() {
           </button>
         </div>
         {ride.aiAnalysis ? (
-          <AiCoachAnalysis analysis={ride.aiAnalysis} />
+          <PlanAiAdvice advice={ride.aiAnalysis} />
         ) : (
           <p className="text-sm text-gray-400 dark:text-slate-500">Cliquez sur "Obtenir le bilan coach" pour recevoir une analyse personnalisée.</p>
         )}
