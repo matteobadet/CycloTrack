@@ -1,0 +1,23 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: cyclo-api
+  namespace: cyclotrack
+spec:
+  selector:
+    app: cyclo-api
+  ports:
+    - port: 8080
+      targetPort: 8080
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: web
+  namespace: cyclotrack
+spec:
+  selector:
+    app: web
+  ports:
+    - port: 80
+      targetPort: 80

@@ -1,0 +1,56 @@
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build and push cyclo-api
+        uses: docker/build-push-action@v6
+        with:
+          context: back/CycloTrackApi
+          file: back/CycloTrackApi/CycloTrackApi.API/Dockerfile
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/cyclotrack-api:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/cyclotrack-api:latest
+
+      - name: Build and push web
+        uses: docker/build-push-action@v6
+        with:
+          context: web
+          push: true
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/cyclotrack-web:${{ github.sha }}
+            ghcr.io/${{ github.repository_owner }}/cyclotrack-web:latest
+
+      - name: Set up kubectl
+        uses: azure/setup-kubectl@v4
+
+      - name: Configure kubeconfig
+        run: |
+          mkdir -p "$HOME/.kube"
+          echo "${{ secrets.KUBE_CONFIG }}" | base64 -d > "$HOME/.kube/config"
+
+      - name: Apply manifests (creates on first run, updates otherwise)
+        run: |
+          sed -i "s|ghcr.io/${{ github.repository_owner }}/cyclotrack-api:latest|ghcr.io/${{ github.repository_owner }}/cyclotrack-api:${{ github.sha }}|" k8s/deployment.yaml
+          sed -i "s|ghcr.io/${{ github.repository_owner }}/cyclotrack-web:latest|ghcr.io/${{ github.repository_owner }}/cyclotrack-web:${{ github.sha }}|" k8s/deployment.yaml
+          kubectl apply -f k8s/namespace.yaml -f k8s/deployment.yaml -f k8s/service.yaml -f k8s/ingress.yaml
+          kubectl rollout status deployment/cyclo-api -n cyclotrack
+          kubectl rollout status deployment/web -n cyclotrack

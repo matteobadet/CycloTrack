@@ -1,0 +1,74 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: cyclo-api
+  namespace: cyclotrack
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: cyclo-api
+  template:
+    metadata:
+      labels:
+        app: cyclo-api
+    spec:
+      containers:
+        - name: cyclo-api
+          image: ghcr.io/matteobadet/cyclotrack-api:latest
+          ports:
+            - containerPort: 8080
+          envFrom:
+            - secretRef:
+                name: cyclotrack-postgres
+            - secretRef:
+                name: cyclotrack-jwt
+            - secretRef:
+                name: cyclotrack-external-apis
+          env:
+            - name: ASPNETCORE_URLS
+              value: http://+:8080
+            - name: Jwt__Issuer
+              value: cyclotrack-api
+            - name: Jwt__Audience
+              value: cyclotrack-app
+            - name: Spotify__CallbackUrl
+              value: https://cyclotrack.mbadet.fr/cyclo-api/spotify/callback
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 300m
+              memory: 384Mi
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: cyclotrack
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/matteobadet/cyclotrack-web:latest
+          ports:
+            - containerPort: 80
+          env:
+            - name: VITE_API_URL
+              value: https://cyclotrack.mbadet.fr/cyclo-api
+          resources:
+            requests:
+              cpu: 25m
+              memory: 32Mi
+            limits:
+              cpu: 150m
+              memory: 128Mi
