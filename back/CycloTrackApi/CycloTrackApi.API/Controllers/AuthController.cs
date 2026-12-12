@@ -24,6 +24,9 @@ public class AuthController(
 {
     private readonly JwtOptions _jwt = jwtOpts.Value;
 
+    private const int MaxResetAttempts = 5;   // par code
+    private const int MaxResetCodesPerDay = 5; // par compte
+
     [HttpPost("register")]
     public async Task<IActionResult> Register(RegisterRequest req)
     {
@@ -105,36 +108,85 @@ public class AuthController(
     }
 
     [HttpPost("forgot-password")]
-    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest req)
+    public async Task<IActionResult> ForgotPassword(
+        [FromBody] ForgotPasswordRequest req,
+        [FromServices] IWebHostEnvironment env)
     {
-        var user = await userRepo.GetByEmailAsync(req.Email.ToLower());
-        // Always return 200 to avoid email enumeration
-        if (user is null) return Ok(new { message = "Si cet email existe, un code de réinitialisation a été envoyé." });
+        // Même réponse dans tous les cas, pour ne pas révéler quels comptes existent.
+        const string message = "Si cet email existe, un code de réinitialisation a été envoyé.";
 
-        var code = Random.Shared.Next(100000, 999999).ToString();
-        user.PasswordResetToken = BCrypt.Net.BCrypt.HashPassword(code);
-        user.PasswordResetExpiry = DateTime.UtcNow.AddMinutes(15);
-        await userRepo.UpdateAsync(user);
+        var user = await userRepo.GetByEmailAsync(req.Email);
+        if (user is null) return Ok(new { message });
 
-        // TODO: envoyer le code par email (SendGrid / SMTP)
-        // En dev, on retourne le code dans la réponse (à supprimer en prod)
-        return Ok(new { message = "Code envoyé.", devCode = code });
+        var code = RandomNumberGenerator.GetInt32(1_000_000).ToString("D6");
+        var codeHash = BCrypt.Net.BCrypt.HashPassword(code);
+        var now = DateTime.UtcNow;
+        var windowLimit = now.AddHours(-24);
+
+        // Nombre de codes plafonné par 24 h : sans cela, redemander un code redonnerait des essais.
+        // Condition et écriture dans la même requête, pour résister aux appels parallèles.
+        var issued = await db.Users
+            .Where(u => u.Id == user.Id
+                && (u.PasswordResetWindowStart == null
+                    || u.PasswordResetWindowStart < windowLimit
+                    || u.PasswordResetCodeCount < MaxResetCodesPerDay))
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.PasswordResetToken, codeHash)
+                .SetProperty(u => u.PasswordResetExpiry, now.AddMinutes(15))
+                .SetProperty(u => u.PasswordResetAttempts, 0)
+                .SetProperty(u => u.PasswordResetCodeCount,
+                    u => u.PasswordResetWindowStart == null || u.PasswordResetWindowStart < windowLimit
+                        ? 1 : u.PasswordResetCodeCount + 1)
+                .SetProperty(u => u.PasswordResetWindowStart,
+                    u => u.PasswordResetWindowStart == null || u.PasswordResetWindowStart < windowLimit
+                        ? now : u.PasswordResetWindowStart));
+
+        // TODO: envoyer le code par email. Tant que rien n'est branché, la
+        // réinitialisation ne fonctionne qu'en développement.
+        if (issued == 1 && env.IsDevelopment())
+            return Ok(new { message, devCode = code });
+
+        return Ok(new { message });
     }
 
     [HttpPost("reset-password")]
     public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest req)
     {
-        var user = await userRepo.GetByEmailAsync(req.Email.ToLower());
-        if (user is null || user.PasswordResetToken is null || user.PasswordResetExpiry < DateTime.UtcNow)
-            return BadRequest(new { message = "Code invalide ou expiré." });
+        var invalid = new { message = "Code invalide ou expiré." };
 
-        if (!BCrypt.Net.BCrypt.Verify(req.Code, user.PasswordResetToken))
-            return BadRequest(new { message = "Code invalide ou expiré." });
+        var user = await userRepo.GetByEmailAsync(req.Email);
+        if (user?.PasswordResetToken is not { } codeHash)
+            return BadRequest(invalid);
 
-        user.PasswordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
-        user.PasswordResetToken = null;
-        user.PasswordResetExpiry = null;
-        await userRepo.UpdateAsync(user);
+        // L'essai est décompté avant la vérification, en une seule requête.
+        var allowed = await db.Users
+            .Where(u => u.Id == user.Id
+                && u.PasswordResetToken == codeHash
+                && u.PasswordResetExpiry > DateTime.UtcNow
+                && u.PasswordResetAttempts < MaxResetAttempts)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.PasswordResetAttempts, u => u.PasswordResetAttempts + 1));
+
+        if (allowed == 0 || !BCrypt.Net.BCrypt.Verify(req.Code, codeHash))
+            return BadRequest(invalid);
+
+        var passwordHash = BCrypt.Net.BCrypt.HashPassword(req.NewPassword);
+
+        // Le filtre sur le code garantit qu'il ne sert qu'une fois.
+        var changed = await db.Users
+            .Where(u => u.Id == user.Id && u.PasswordResetToken == codeHash)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(u => u.PasswordHash, passwordHash)
+                .SetProperty(u => u.PasswordResetToken, (string?)null)
+                .SetProperty(u => u.PasswordResetExpiry, (DateTime?)null));
+
+        if (changed == 0)
+            return BadRequest(invalid);
+
+        // Ferme les sessions ouvertes avec l'ancien mot de passe.
+        await db.RefreshTokens
+            .Where(t => t.UserId == user.Id && !t.IsRevoked)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.IsRevoked, true));
 
         return Ok(new { message = "Mot de passe réinitialisé." });
     }

@@ -21,6 +21,9 @@ public class User
 
     public string? PasswordResetToken { get; set; }
     public DateTime? PasswordResetExpiry { get; set; }
+    public int PasswordResetAttempts { get; set; }
+    public DateTime? PasswordResetWindowStart { get; set; }
+    public int PasswordResetCodeCount { get; set; }
 
     public double? HomeLat { get; set; }
     public double? HomeLng { get; set; }
