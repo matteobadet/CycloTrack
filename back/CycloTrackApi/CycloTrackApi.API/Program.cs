@@ -1,5 +1,6 @@
 using System.Text;
 using CycloTrackApi.API.Options;
+using CycloTrackApi.API.Services;
 using CycloTrackApi.Infrastructure.Data;
 using CycloTrackApi.Infrastructure.Services;
 using CycloTrackApi.Infrastructure.Repositories;
@@ -55,6 +56,11 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
     });
 
 builder.Services.AddAuthorization();
+
+// Envoi des codes de réinitialisation
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection("Smtp"));
+builder.Services.AddSingleton<ResetEmailSender>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ResetEmailSender>());
 
 // HTTP client for Groq
 builder.Services.AddHttpClient("Groq", client =>

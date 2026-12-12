@@ -25,6 +25,10 @@ spec:
                 name: cyclotrack-jwt
             - secretRef:
                 name: cyclotrack-external-apis
+            # Smtp__Host, Smtp__Port, Smtp__User, Smtp__Password, Smtp__From
+            - secretRef:
+                name: cyclotrack-smtp
+                optional: true
           env:
             - name: ASPNETCORE_URLS
               value: http://+:8080

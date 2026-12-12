@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using CycloTrackApi.API.Dtos;
 using CycloTrackApi.API.Options;
+using CycloTrackApi.API.Services;
 using CycloTrackApi.Core.Entities;
 using CycloTrackApi.Core.Interfaces;
 using CycloTrackApi.Infrastructure.Data;
@@ -110,7 +111,8 @@ public class AuthController(
     [HttpPost("forgot-password")]
     public async Task<IActionResult> ForgotPassword(
         [FromBody] ForgotPasswordRequest req,
-        [FromServices] IWebHostEnvironment env)
+        [FromServices] IWebHostEnvironment env,
+        [FromServices] ResetEmailSender emails)
     {
         // Même réponse dans tous les cas, pour ne pas révéler quels comptes existent.
         const string message = "Si cet email existe, un code de réinitialisation a été envoyé.";
@@ -141,12 +143,13 @@ public class AuthController(
                     u => u.PasswordResetWindowStart == null || u.PasswordResetWindowStart < windowLimit
                         ? now : u.PasswordResetWindowStart));
 
-        // TODO: envoyer le code par email. Tant que rien n'est branché, la
-        // réinitialisation ne fonctionne qu'en développement.
-        if (issued == 1 && env.IsDevelopment())
-            return Ok(new { message, devCode = code });
+        if (issued != 1) return Ok(new { message });
 
-        return Ok(new { message });
+        emails.Queue(user.Email, code);
+
+        return env.IsDevelopment()
+            ? Ok(new { message, devCode = code })
+            : Ok(new { message });
     }
 
     [HttpPost("reset-password")]
