@@ -520,11 +520,20 @@ namespace CycloTrackApi.Infrastructure.Migrations
                         .IsRequired()
                         .HasColumnType("text");
 
+                    b.Property<int>("PasswordResetAttempts")
+                        .HasColumnType("integer");
+
+                    b.Property<int>("PasswordResetCodeCount")
+                        .HasColumnType("integer");
+
                     b.Property<DateTime?>("PasswordResetExpiry")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("PasswordResetToken")
                         .HasColumnType("text");
+
+                    b.Property<DateTime?>("PasswordResetWindowStart")
+                        .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Pseudo")
                         .IsRequired()
