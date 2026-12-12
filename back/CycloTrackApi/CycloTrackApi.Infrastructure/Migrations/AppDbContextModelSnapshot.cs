@@ -501,6 +501,15 @@ namespace CycloTrackApi.Infrastructure.Migrations
                     b.Property<string>("Goal")
                         .HasColumnType("text");
 
+                    b.Property<string>("HomeCity")
+                        .HasColumnType("text");
+
+                    b.Property<double?>("HomeLat")
+                        .HasColumnType("double precision");
+
+                    b.Property<double?>("HomeLng")
+                        .HasColumnType("double precision");
+
                     b.Property<int?>("HeightCm")
                         .HasColumnType("integer");
 
@@ -509,6 +518,12 @@ namespace CycloTrackApi.Infrastructure.Migrations
 
                     b.Property<string>("PasswordHash")
                         .IsRequired()
+                        .HasColumnType("text");
+
+                    b.Property<DateTime?>("PasswordResetExpiry")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("PasswordResetToken")
                         .HasColumnType("text");
 
                     b.Property<string>("Pseudo")

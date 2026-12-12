@@ -9,17 +9,11 @@ namespace CycloTrackApi.Infrastructure.Migrations
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "PasswordResetToken",
-                table: "Users",
-                type: "text",
-                nullable: true);
-
-            migrationBuilder.AddColumn<DateTime>(
-                name: "PasswordResetExpiry",
-                table: "Users",
-                type: "timestamp with time zone",
-                nullable: true);
+            // Idempotent : une partie du schéma a pu être créée à la main sur des bases existantes.
+            migrationBuilder.Sql("""
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "PasswordResetToken" text;
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "PasswordResetExpiry" timestamp with time zone;
+                """);
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)

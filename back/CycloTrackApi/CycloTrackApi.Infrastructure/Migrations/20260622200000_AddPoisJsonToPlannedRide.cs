@@ -8,11 +8,10 @@ namespace CycloTrackApi.Infrastructure.Migrations
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<string>(
-                name: "PoisJson",
-                table: "PlannedRides",
-                type: "text",
-                nullable: true);
+            // Idempotent : une partie du schéma a pu être créée à la main sur des bases existantes.
+            migrationBuilder.Sql("""
+                ALTER TABLE "PlannedRides" ADD COLUMN IF NOT EXISTS "PoisJson" text;
+                """);
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)

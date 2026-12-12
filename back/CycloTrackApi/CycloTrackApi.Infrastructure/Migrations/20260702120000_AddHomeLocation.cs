@@ -8,23 +8,12 @@ namespace CycloTrackApi.Infrastructure.Migrations
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<double>(
-                name: "HomeLat",
-                table: "Users",
-                type: "double precision",
-                nullable: true);
-
-            migrationBuilder.AddColumn<double>(
-                name: "HomeLng",
-                table: "Users",
-                type: "double precision",
-                nullable: true);
-
-            migrationBuilder.AddColumn<string>(
-                name: "HomeCity",
-                table: "Users",
-                type: "text",
-                nullable: true);
+            // Idempotent : une partie du schéma a pu être créée à la main sur des bases existantes.
+            migrationBuilder.Sql("""
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "HomeLat" double precision;
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "HomeLng" double precision;
+                ALTER TABLE "Users" ADD COLUMN IF NOT EXISTS "HomeCity" text;
+                """);
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)

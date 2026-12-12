@@ -8,17 +8,11 @@ namespace CycloTrackApi.Infrastructure.Migrations
     {
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.AddColumn<int>(
-                name: "FeelAfter",
-                table: "Rides",
-                type: "integer",
-                nullable: true);
-
-            migrationBuilder.AddColumn<string>(
-                name: "CommentAfter",
-                table: "Rides",
-                type: "text",
-                nullable: true);
+            // Idempotent : une partie du schéma a pu être créée à la main sur des bases existantes.
+            migrationBuilder.Sql("""
+                ALTER TABLE "Rides" ADD COLUMN IF NOT EXISTS "FeelAfter" integer;
+                ALTER TABLE "Rides" ADD COLUMN IF NOT EXISTS "CommentAfter" text;
+                """);
         }
 
         protected override void Down(MigrationBuilder migrationBuilder)
